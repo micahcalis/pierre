@@ -1,30 +1,11 @@
 #pragma once
 
-#include <thread>
-#include <memory>
-#include <vector>
-#include <cstdint>
-#include <print>
-#include <stdexcept>
-#include <mutex>
-#include <functional>
-#include <condition_variable>
-#include <queue>
-#include <future>
-#include <algorithm>
+#include "Core.hpp"
 #include "Job.hpp"
+#include "Counter.hpp"
 
-namespace Beer
+namespace Pierre
 {
-    using std::unique_ptr;
-    using std::vector;
-    using std::mutex;
-    using std::thread;
-    using std::condition_variable;
-    using std::function;
-    using std::priority_queue;
-    typedef std::uint32_t uint;
-
     class ThreadPool
     {
     private:
@@ -33,14 +14,24 @@ namespace Beer
         condition_variable conditionVar;
         bool stopQueue = false;
         priority_queue<Job> jobQueue;
+        Counter pendingJobs{};
 
     public:
         ThreadPool(uint numThreads = 0);
         ~ThreadPool();
-        void Worker();
 
         template<typename T, typename... Args>
-        auto EnqueueJob(T&& t, Args&&... args, JobPriority priority)
+        void EnqueueJob(JobPriority priority, T&& t, Args&&... args)
+        {
+            PushTask(
+                [t = std::forward<T>(t), ... args = std::forward<Args>(args)]() mutable {
+                    std::invoke(std::move(t), std::move(args)...);
+                },
+                priority);
+        }
+
+        template<typename T, typename... Args>
+        auto SubmitJob(JobPriority priority, T&& t, Args&&... args)
         {
             using ReturnType = std::invoke_result_t<T, Args...>;
 
@@ -50,18 +41,21 @@ namespace Beer
                 });
 
             std::future<ReturnType> result = task.get_future();
+            PushTask([task = std::move(task)]() mutable { task(); }, priority);
 
-            {
-                std::unique_lock<mutex> lock(queueMutex);
-                jobQueue.push(Job{[task = std::move(task)]() mutable { task(); }, priority});
-            }
-
-            conditionVar.notify_one();
             return result;
         }
 
+        void WaitAll();
+
     private:
+        void Worker();
+        void PushTask(move_only_function<void()> function, JobPriority priority);
         static uint GetSystemThreadCount();
         void InitializeThreads(const uint numThreads);
+
+    public:
+        ThreadPool(const ThreadPool&) = delete;
+        ThreadPool& operator=(const ThreadPool&) = delete;
     };
-} // namespace Beer
+} // namespace Pierre

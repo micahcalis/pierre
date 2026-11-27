@@ -2,18 +2,18 @@
 #include <iostream>
 #include <chrono>
 
-using namespace Beer;
+using namespace Pierre;
 
-static void BigLoop(int index)
+#define LOOP_ITER 10000
+
+static float BigLoop(int index)
 {
     float value = static_cast<float>(index) + 0.54f;
-
-    for (int i = 0; i < 1e+6; i++)
+    for (int i = 0; i < 1'000'000; i++)
     {
         value += static_cast<float>(index);
     }
-
-    std::println("Value at {} = {}", index, value);
+    return value;
 }
 
 int main()
@@ -21,11 +21,31 @@ int main()
     try
     {
         unique_ptr<ThreadPool> threadPool = std::make_unique<ThreadPool>();
+        std::vector<float> results(10000);
 
-        for (int i = 0; i < 10000; i++)
+        auto start = std::chrono::high_resolution_clock::now();
+
+        for (uint i = 0; i < LOOP_ITER; i++)
         {
-            threadPool->EnqueueJob([i]() -> void { BigLoop(i); }, i);
+            threadPool->EnqueueJob(i, [i, &results]() -> void { results[i] = BigLoop(i); });
         }
+
+        threadPool->WaitAll();
+
+        auto end = std::chrono::high_resolution_clock::now();
+        auto time = end - start;
+        std::println("Time to Compute Multi-Thread: {}ms", time / std::chrono::milliseconds(1));
+
+        // start = std::chrono::high_resolution_clock::now();
+
+        // for (uint i = 0; i < LOOP_ITER; i++)
+        // {
+        //     results[i] = BigLoop(i);
+        // }
+
+        // end = std::chrono::high_resolution_clock::now();
+        // time = end - start;
+        // std::println("Time to Compute Single-Thread: {}ms", time / std::chrono::milliseconds(1));
 
     } catch (const std::exception& exc)
     {

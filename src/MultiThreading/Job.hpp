@@ -1,13 +1,9 @@
 #pragma once
 
-#include <functional>
-#include <cstdint>
+#include "Core.hpp"
 
-namespace Beer
+namespace Pierre
 {
-    using std::move_only_function;
-    typedef uint32_t JobPriority;
-
     struct Job
     {
     public:
@@ -25,4 +21,4 @@ namespace Beer
             return this->Priority < other.Priority;
         }
     };
-} // namespace Beer
+} // namespace Pierre

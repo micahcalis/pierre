@@ -1,9 +1,7 @@
 #include "ThreadPool.hpp"
 
-namespace Beer
+namespace Pierre
 {
-    static const uint THREAD_POOL_QUEUE_SIZE = 2048;
-
     ThreadPool::ThreadPool(uint numThreads)
     {
         uint systemThreadCount = GetSystemThreadCount();
@@ -11,12 +9,17 @@ namespace Beer
 
         if (numThreads > systemThreadCount)
         {
-            throw std::runtime_error("ThreadPool Num Threads exceeds system capacity");
+            throw std::runtime_error("ThreadPool Num Threads exceeds system capacity!");
         }
 
         if (numThreads == 0)
         {
             numThreads = GetSystemThreadCount();
+        }
+
+        if (numThreads == 0)
+        {
+            throw std::runtime_error("System unable to find cores for ThreadPool!");
         }
 
         InitializeThreads(numThreads);
@@ -35,6 +38,11 @@ namespace Beer
         {
             thread.join();
         }
+    }
+
+    void ThreadPool::WaitAll()
+    {
+        pendingJobs.Wait();
     }
 
     void ThreadPool::Worker()
@@ -58,7 +66,19 @@ namespace Beer
             }
 
             currentTask();
+            pendingJobs.SubAtomic(1);
         }
+    }
+
+    void ThreadPool::PushTask(move_only_function<void()> task, JobPriority priority)
+    {
+        {
+            std::unique_lock<mutex> lock(queueMutex);
+            pendingJobs.AddAtomic(1);
+            jobQueue.push(Job{std::move(task), priority});
+        }
+
+        conditionVar.notify_one();
     }
 
     uint ThreadPool::GetSystemThreadCount()
@@ -76,4 +96,4 @@ namespace Beer
             threads.emplace_back([this] { Worker(); });
         }
     }
-} // namespace Beer
+} // namespace Pierre
