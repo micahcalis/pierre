@@ -23,18 +23,21 @@ int main()
         unique_ptr<ThreadPool> threadPool = std::make_unique<ThreadPool>();
         std::vector<float> results(10000);
 
-        auto start = std::chrono::high_resolution_clock::now();
-
-        for (uint i = 0; i < LOOP_ITER; i++)
+        for (int j = 0; j < NUM_JOB_PRIORITIES; j++)
         {
-            threadPool->EnqueueJob(i, [i, &results]() -> void { results[i] = BigLoop(i); });
+            auto start = std::chrono::high_resolution_clock::now();
+
+            for (uint i = 0; i < LOOP_ITER; i++)
+            {
+                threadPool->EnqueueJob(static_cast<JobPriority>(j), [i, &results]() -> void { results[i] = BigLoop(i); });
+            }
+
+            threadPool->WaitAll();
+
+            auto end = std::chrono::high_resolution_clock::now();
+            auto time = end - start;
+            std::println("Time to Compute Multi-Thread with Priority {}: {}ms", j, time / std::chrono::milliseconds(1));
         }
-
-        threadPool->WaitAll();
-
-        auto end = std::chrono::high_resolution_clock::now();
-        auto time = end - start;
-        std::println("Time to Compute Multi-Thread: {}ms", time / std::chrono::milliseconds(1));
 
         // start = std::chrono::high_resolution_clock::now();
 

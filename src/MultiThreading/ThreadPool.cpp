@@ -14,12 +14,7 @@ namespace Pierre
 
         if (numThreads == 0)
         {
-            numThreads = GetSystemThreadCount();
-        }
-
-        if (numThreads == 0)
-        {
-            throw std::runtime_error("System unable to find cores for ThreadPool!");
+            numThreads = systemThreadCount;
         }
 
         InitializeThreads(numThreads);
@@ -27,58 +22,83 @@ namespace Pierre
 
     ThreadPool::~ThreadPool()
     {
+        for (uint i = 0; i < numThreads; i++)
         {
-            std::unique_lock<mutex> lock(queueMutex);
-            stopQueue = true;
+            threads[i].StopQueue();
         }
 
-        conditionVar.notify_all();
-
-        for (auto& thread : threads)
+        for (uint i = 0; i < numThreads; i++)
         {
-            thread.join();
+            threads[i].Join();
         }
     }
 
     void ThreadPool::WaitAll()
     {
-        pendingJobs.Wait();
-    }
-
-    void ThreadPool::Worker()
-    {
-        while (true)
+        for (uint i = 0; i < numThreads; i++)
         {
-            move_only_function<void()> currentTask;
-            {
-                std::unique_lock<mutex> lock(queueMutex);
-                conditionVar.wait(lock,
-                    [this]() { return stopQueue || !jobQueue.empty(); });
-
-                if (stopQueue && jobQueue.empty())
-                    break;
-
-                if (jobQueue.empty())
-                    continue;
-
-                currentTask = std::move(jobQueue.top().Func);
-                jobQueue.pop();
-            }
-
-            currentTask();
-            pendingJobs.SubAtomic(1);
+            threads[i].Wait();
         }
     }
 
     void ThreadPool::PushTask(move_only_function<void()> task, JobPriority priority)
     {
+        uint index = GetBestContenderIndex(priority);
+        threads[index].PushJob(Job(std::move(task), priority));
+    }
+
+    uint ThreadPool::GetBestContenderIndex(const JobPriority priority)
+    {
+        float mean = 1.0f - (static_cast<float>(priority) / static_cast<float>(NUM_JOB_PRIORITIES - 1));
+        float stdDev = GetContenderStandardDev(priority, mean);
+
+        float lowestScore = FLT_MAX;
+        uint lowestIndex = 0;
+
+        for (uint i = 0; i < numThreads; i++)
         {
-            std::unique_lock<mutex> lock(queueMutex);
-            pendingJobs.AddAtomic(1);
-            jobQueue.push(Job{std::move(task), priority});
+            float x = static_cast<float>(i) / static_cast<float>(numThreads);
+            float expTerm = (x - mean) / stdDev;
+            float weight = std::exp((expTerm * expTerm) * 0.5f);
+
+            float currentJobs = static_cast<float>(threads[i].GetJobCount());
+            float currentScore = currentJobs * weight;
+
+            if (currentScore < lowestScore)
+            {
+                lowestScore = currentScore;
+                lowestIndex = i;
+            }
         }
 
-        conditionVar.notify_one();
+        return lowestIndex;
+    }
+
+    float ThreadPool::GetContenderStandardDev(const JobPriority priority, const float mean)
+    {
+        float totalClog = 0.0f;
+        float totalJobs = 0.0f;
+        float k = 1.0f / (1.2f - mean);
+
+        for (uint i = 0; i < numThreads; i++)
+        {
+            float currentJobs = static_cast<float>(threads[i].GetJobCount());
+            totalJobs += currentJobs;
+
+            float x = static_cast<float>(i) / static_cast<float>(numThreads);
+            float quadTerm = (x - mean) * k;
+            float weight = std::max(0.0f, -(quadTerm * quadTerm) + 1.0f);
+
+            totalClog += currentJobs * weight;
+        }
+
+        if (totalJobs == 0.0f)
+        {
+            return 0.15f;
+        }
+
+        totalClog /= totalJobs;
+        return std::lerp(0.15f, 2.0f, totalClog);
     }
 
     uint ThreadPool::GetSystemThreadCount()
@@ -89,11 +109,7 @@ namespace Pierre
 
     void ThreadPool::InitializeThreads(const uint numThreads)
     {
-        threads.reserve(numThreads);
-
-        for (uint i = 0; i < numThreads; i++)
-        {
-            threads.emplace_back([this] { Worker(); });
-        }
+        this->numThreads = numThreads;
+        threads = std::make_unique<Thread[]>(numThreads);
     }
 } // namespace Pierre

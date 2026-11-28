@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <functional>
 #include <cstdint>
+#include <cmath>
+#include <numbers>
 
 namespace Pierre
 {
@@ -25,9 +27,6 @@ namespace Pierre
     using std::function;
     using std::priority_queue;
     typedef std::uint32_t uint;
-
     using std::move_only_function;
-    typedef uint32_t JobPriority;
-
     typedef std::atomic_uint32_t atomic_uint;
 } // namespace Pierre

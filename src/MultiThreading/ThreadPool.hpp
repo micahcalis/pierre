@@ -1,27 +1,22 @@
 #pragma once
 
 #include "Core.hpp"
-#include "Job.hpp"
-#include "Counter.hpp"
+#include "Thread.hpp"
 
 namespace Pierre
 {
     class ThreadPool
     {
     private:
-        vector<thread> threads;
-        mutex queueMutex;
-        condition_variable conditionVar;
-        bool stopQueue = false;
-        priority_queue<Job> jobQueue;
-        Counter pendingJobs{};
+        std::unique_ptr<Thread[]> threads = nullptr;
+        uint numThreads = 0;
 
     public:
         ThreadPool(uint numThreads = 0);
         ~ThreadPool();
 
         template<typename T, typename... Args>
-        void EnqueueJob(JobPriority priority, T&& t, Args&&... args)
+        void EnqueueJob(const JobPriority priority, T&& t, Args&&... args)
         {
             PushTask(
                 [t = std::forward<T>(t), ... args = std::forward<Args>(args)]() mutable {
@@ -31,7 +26,7 @@ namespace Pierre
         }
 
         template<typename T, typename... Args>
-        auto SubmitJob(JobPriority priority, T&& t, Args&&... args)
+        auto SubmitJob(const JobPriority priority, T&& t, Args&&... args)
         {
             using ReturnType = std::invoke_result_t<T, Args...>;
 
@@ -49,8 +44,9 @@ namespace Pierre
         void WaitAll();
 
     private:
-        void Worker();
-        void PushTask(move_only_function<void()> function, JobPriority priority);
+        void PushTask(move_only_function<void()> function, const JobPriority priority);
+        uint GetBestContenderIndex(const JobPriority priority);
+        float GetContenderStandardDev(const JobPriority priority, const float mean);
         static uint GetSystemThreadCount();
         void InitializeThreads(const uint numThreads);
 

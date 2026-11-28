@@ -4,6 +4,19 @@
 
 namespace Pierre
 {
+    static const uint NUM_JOB_PRIORITIES = 7;
+
+    enum class JobPriority : uint
+    {
+        Top = 6,
+        High = 5,
+        MediumHigh = 4,
+        Medium = 3,
+        MediumLow = 2,
+        Low = 1,
+        Bottom = 0,
+    };
+
     struct Job
     {
     public:
