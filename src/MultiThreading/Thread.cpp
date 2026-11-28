@@ -2,15 +2,19 @@
 
 namespace Pierre
 {
-    Thread::Thread()
-        : threadHandle([this] { Worker(); })
-    {
-    }
+    Thread::Thread() = default;
 
     Thread::~Thread()
     {
         StopQueue();
         Join();
+    }
+
+    void Thread::WakeUp(function<bool(Job&)> tryStealTask)
+    {
+        this->tryStealTask = std::move(tryStealTask);
+        stopQueue = false;
+        threadHandle = thread([this] { Worker(); });
     }
 
     void Thread::PushJob(Job job)
@@ -52,28 +56,83 @@ namespace Pierre
         pendingJobs.Wait();
     }
 
+    bool Thread::RobFromQueue(Job& outJob)
+    {
+        std::unique_lock<mutex> lock(queueMutex, std::try_to_lock);
+
+        if (!lock.owns_lock() || jobQueue.empty())
+            return false;
+
+        outJob = std::move(const_cast<Job&>(jobQueue.top()));
+        jobQueue.pop();
+        pendingJobs.SubAtomic(1);
+
+        return true;
+    }
+
     void Thread::Worker()
     {
-        while (true)
+        try
         {
-            move_only_function<void()> currentTask;
+            while (true)
             {
-                std::unique_lock<mutex> lock(queueMutex);
-                conditionVar.wait(lock,
-                    [this]() { return stopQueue || !jobQueue.empty(); });
+                move_only_function<void()> currentTask;
+                DoQueue(currentTask);
+                DoSteal(currentTask);
 
-                if (stopQueue && jobQueue.empty())
-                    break;
-
-                if (jobQueue.empty())
+                if (currentTask)
+                {
+                    currentTask();
+                    pendingJobs.SubAtomic(1);
                     continue;
+                }
 
-                currentTask = std::move(jobQueue.top().Func);
-                jobQueue.pop();
+                if (!WaitIdle())
+                    break;
             }
-
-            currentTask();
-            pendingJobs.SubAtomic(1);
+        } catch (const std::exception& e)
+        {
+            std::cerr << "Worker exception: " << e.what() << "\n";
+            std::abort();
         }
+    }
+
+    void Thread::DoQueue(std::move_only_function<void()>& outCurrentTask)
+    {
+        std::unique_lock<mutex> lock(queueMutex);
+        if (!jobQueue.empty())
+        {
+            outCurrentTask = std::move(const_cast<Job&>(jobQueue.top()).Func);
+            jobQueue.pop();
+        }
+    }
+
+    void Thread::DoSteal(std::move_only_function<void()>& outCurrentTask)
+    {
+        if (!outCurrentTask && tryStealTask)
+        {
+            pendingJobs.AddAtomic(1);
+            Job outJob = Job(nullptr, JobPriority::Top);
+
+            if (tryStealTask(outJob))
+            {
+                outCurrentTask = std::move(outJob.Func);
+            } else
+            {
+                pendingJobs.SubAtomic(1);
+            }
+        }
+    }
+
+    bool Thread::WaitIdle()
+    {
+        std::unique_lock<mutex> lock(queueMutex);
+        conditionVar.wait(lock,
+            [this]() { return stopQueue || !jobQueue.empty(); });
+
+        if (stopQueue && jobQueue.empty())
+            return false;
+
+        return true;
     }
 } // namespace Pierre

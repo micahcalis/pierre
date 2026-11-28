@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cmath>
 #include <numbers>
+#include <iostream>
 
 namespace Pierre
 {
@@ -29,4 +30,10 @@ namespace Pierre
     typedef std::uint32_t uint;
     using std::move_only_function;
     typedef std::atomic_uint32_t atomic_uint;
+
+    template<class... Args>
+    static void ThreadPoolError(std::format_string<Args...> fmt, Args&&... args)
+    {
+        throw std::runtime_error("[THREADPOOL ERROR] " + std::format(fmt, std::forward<Args>(args)...));
+    }
 } // namespace Pierre

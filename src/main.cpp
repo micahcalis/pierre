@@ -38,21 +38,9 @@ int main()
             auto time = end - start;
             std::println("Time to Compute Multi-Thread with Priority {}: {}ms", j, time / std::chrono::milliseconds(1));
         }
-
-        // start = std::chrono::high_resolution_clock::now();
-
-        // for (uint i = 0; i < LOOP_ITER; i++)
-        // {
-        //     results[i] = BigLoop(i);
-        // }
-
-        // end = std::chrono::high_resolution_clock::now();
-        // time = end - start;
-        // std::println("Time to Compute Single-Thread: {}ms", time / std::chrono::milliseconds(1));
-
     } catch (const std::exception& exc)
     {
-        std::cerr << "[ERROR] " << exc.what() << "\n";
+        std::cerr << exc.what() << "\n";
     }
 
     return EXIT_SUCCESS;

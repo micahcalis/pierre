@@ -9,7 +9,7 @@ namespace Pierre
 
         if (numThreads > systemThreadCount)
         {
-            throw std::runtime_error("ThreadPool Num Threads exceeds system capacity!");
+            ThreadPoolError("ThreadPool Num Threads exceeds system capacity!");
         }
 
         if (numThreads == 0)
@@ -111,5 +111,28 @@ namespace Pierre
     {
         this->numThreads = numThreads;
         threads = std::make_unique<Thread[]>(numThreads);
+
+        auto tryStealTask = [this](Job& outJob) -> bool { return TryStealTask(outJob); };
+
+        for (uint i = 0; i < numThreads; i++)
+        {
+            threads[i].WakeUp(tryStealTask);
+        }
+    }
+
+    bool ThreadPool::TryStealTask(Job& outJob)
+    {
+        for (uint i = 0; i < numThreads; i++)
+        {
+            Thread& currentThread = threads[i];
+
+            if (currentThread.GetJobCount() == 0)
+                continue;
+
+            if (currentThread.RobFromQueue(outJob))
+                return true;
+        }
+
+        return false;
     }
 } // namespace Pierre

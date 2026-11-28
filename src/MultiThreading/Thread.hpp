@@ -11,23 +11,29 @@ namespace Pierre
     private:
         mutex queueMutex;
         condition_variable conditionVar;
-        bool stopQueue = false;
+        bool stopQueue = true;
         priority_queue<Job> jobQueue;
         Counter pendingJobs{};
         thread threadHandle;
+        function<bool(Job&)> tryStealTask = nullptr;
 
     public:
         Thread();
         ~Thread();
 
+        void WakeUp(function<bool(Job&)> tryStealTask);
         void PushJob(Job job);
         void StopQueue();
         void Join();
         uint GetJobCount() const;
         void Wait();
+        bool RobFromQueue(Job& outJob);
 
     private:
         void Worker();
+        void DoQueue(std::move_only_function<void()>& outCurrentTask);
+        void DoSteal(std::move_only_function<void()>& outCurrentTask);
+        bool WaitIdle();
 
     public:
         Thread(const Thread&) = delete;

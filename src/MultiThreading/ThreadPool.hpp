@@ -49,6 +49,7 @@ namespace Pierre
         float GetContenderStandardDev(const JobPriority priority, const float mean);
         static uint GetSystemThreadCount();
         void InitializeThreads(const uint numThreads);
+        bool TryStealTask(Job& outJob);
 
     public:
         ThreadPool(const ThreadPool&) = delete;
