@@ -26,11 +26,6 @@ namespace Pierre
         {
             threads[i].StopQueue();
         }
-
-        for (uint i = 0; i < numThreads; i++)
-        {
-            threads[i].Join();
-        }
     }
 
     void ThreadPool::WaitAll()
@@ -116,7 +111,7 @@ namespace Pierre
 
         for (uint i = 0; i < numThreads; i++)
         {
-            threads[i].WakeUp(tryStealTask);
+            threads[i].Start(tryStealTask);
         }
     }
 

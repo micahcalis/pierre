@@ -23,16 +23,17 @@ namespace Pierre
     using std::unique_ptr;
     using std::vector;
     using std::mutex;
-    using std::thread;
+    using std::jthread;
     using std::condition_variable;
     using std::function;
     using std::priority_queue;
-    typedef std::uint32_t uint;
+    using uint = std::uint32_t;
     using std::move_only_function;
-    typedef std::atomic_uint32_t atomic_uint;
+    using atomic_uint = std::atomic_uint32_t;
+    using std::memory_order;
 
     template<class... Args>
-    static void ThreadPoolError(std::format_string<Args...> fmt, Args&&... args)
+    inline static void ThreadPoolError(std::format_string<Args...> fmt, Args&&... args)
     {
         throw std::runtime_error("[THREADPOOL ERROR] " + std::format(fmt, std::forward<Args>(args)...));
     }

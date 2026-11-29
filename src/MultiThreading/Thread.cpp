@@ -7,20 +7,19 @@ namespace Pierre
     Thread::~Thread()
     {
         StopQueue();
-        Join();
     }
 
-    void Thread::WakeUp(function<bool(Job&)> tryStealTask)
+    void Thread::Start(function<bool(Job&)> tryStealTask)
     {
         this->tryStealTask = std::move(tryStealTask);
         stopQueue = false;
-        threadHandle = thread([this] { Worker(); });
+        threadHandle = jthread([this] { Worker(); });
     }
 
     void Thread::PushJob(Job job)
     {
         {
-            std::lock_guard<mutex> lock(queueMutex);
+            std::lock_guard lock(queueMutex);
             pendingJobs.AddAtomic(1);
             jobQueue.push(std::move(job));
         }
@@ -31,7 +30,7 @@ namespace Pierre
     void Thread::StopQueue()
     {
         {
-            std::unique_lock<mutex> lock(queueMutex);
+            std::lock_guard lock(queueMutex);
             stopQueue = true;
         }
 
@@ -58,7 +57,7 @@ namespace Pierre
 
     bool Thread::RobFromQueue(Job& outJob)
     {
-        std::unique_lock<mutex> lock(queueMutex, std::try_to_lock);
+        std::unique_lock lock(queueMutex, std::try_to_lock);
 
         if (!lock.owns_lock() || jobQueue.empty())
             return false;
@@ -99,7 +98,7 @@ namespace Pierre
 
     void Thread::DoQueue(std::move_only_function<void()>& outCurrentTask)
     {
-        std::unique_lock<mutex> lock(queueMutex);
+        std::lock_guard lock(queueMutex);
         if (!jobQueue.empty())
         {
             outCurrentTask = std::move(const_cast<Job&>(jobQueue.top()).Func);
@@ -126,7 +125,7 @@ namespace Pierre
 
     bool Thread::WaitIdle()
     {
-        std::unique_lock<mutex> lock(queueMutex);
+        std::unique_lock lock(queueMutex);
         conditionVar.wait(lock,
             [this]() { return stopQueue || !jobQueue.empty(); });
 
