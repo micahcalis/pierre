@@ -2,8 +2,8 @@
 
 namespace Pierre
 {
-    Counter::Counter()
-        : counter(0)
+    Counter::Counter(const uint start)
+        : counter(start)
     {
     }
 

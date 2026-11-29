@@ -10,7 +10,7 @@ namespace Pierre
         atomic_uint counter{};
 
     public:
-        Counter();
+        Counter(const uint start = 0);
         uint AddAtomic(uint value, memory_order order = memory_order::acq_rel);
         uint SubAtomic(uint value, memory_order order = memory_order::acq_rel);
         [[nodiscard]] uint ReadAtomic(memory_order order = memory_order::acquire) const;

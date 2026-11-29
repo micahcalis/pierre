@@ -28,8 +28,10 @@ namespace Pierre
     using std::function;
     using std::priority_queue;
     using uint = std::uint32_t;
+    using std::function;
     using std::move_only_function;
     using atomic_uint = std::atomic_uint32_t;
+    using atomic_bool = std::atomic_bool;
     using std::memory_order;
 
     template<class... Args>
