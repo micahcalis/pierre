@@ -46,7 +46,7 @@ namespace Pierre
     private:
         void PushTask(move_only_function<void()> function, const JobPriority priority);
         uint GetBestContenderIndex(const JobPriority priority);
-        float GetContenderStandardDev(const JobPriority priority, const float mean);
+        float GetStandardDev(const float mean);
         static uint GetSystemThreadCount();
         void InitializeThreads(const uint numThreads);
         bool TryStealTask(Job& outJob);

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <numbers>
 #include <iostream>
+#include <array>
 
 namespace Pierre
 {
@@ -33,6 +34,7 @@ namespace Pierre
     using atomic_uint = std::atomic_uint32_t;
     using atomic_bool = std::atomic_bool;
     using std::memory_order;
+    using std::array;
 
     template<class... Args>
     inline static void ThreadPoolError(std::format_string<Args...> fmt, Args&&... args)
