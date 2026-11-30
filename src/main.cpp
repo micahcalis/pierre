@@ -60,12 +60,21 @@ int main()
         WindowConfig config{};
         config.Width = 640;
         config.Height = 480;
+        config.Mode = WindowMode::Windowed;
 
         unique_ptr<Window> window = std::make_unique<Window>(config);
 
         while (!window->ShouldClose())
         {
-            window->PollEvents();
+            WindowEvents events{};
+            events.Key = TK_SPACE;
+
+            window->PollEvents(events);
+
+            if (events.Resized)
+            {
+                std::println("Resized");
+            }
         }
 
     } catch (const std::exception& exc)

@@ -7,7 +7,7 @@ namespace Pierre
 {
     enum class WindowMode
     {
-        Fullwindow,
+        Fullscreen,
         Windowed
     };
 
@@ -16,6 +16,14 @@ namespace Pierre
         uint Width = 1;
         uint Height = 1;
         WindowMode Mode = WindowMode::Windowed;
+    };
+
+    struct WindowEvents
+    {
+        bool Resized{};
+        bool KeyPressed{};
+        bool KeyHeld{};
+        TKey Key = TK_ESCAPE;
     };
 
     class Window
@@ -30,7 +38,7 @@ namespace Pierre
         Window(const WindowConfig& config);
         ~Window();
         bool ShouldClose() const;
-        void PollEvents() const;
+        void PollEvents(WindowEvents& outEvents);
 
     private:
         void CreateWindow(const WindowConfig& config);

@@ -3,6 +3,7 @@
 #include <iostream>
 #include <cstdint>
 #include <string>
+#include <print>
 
 namespace Pierre
 {

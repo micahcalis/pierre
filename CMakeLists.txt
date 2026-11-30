@@ -17,6 +17,9 @@ endforeach()
 add_library(tigr STATIC
     "${CMAKE_SOURCE_DIR}/vendor/Tigr/tigr.c"
 )
+
+target_compile_definitions(tigr PRIVATE TIGR_DO_NOT_PRESERVE_WINDOW_POSITION)
+
 target_include_directories(tigr PUBLIC
     "${CMAKE_SOURCE_DIR}/vendor/Tigr"
 )
