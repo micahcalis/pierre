@@ -1,5 +1,6 @@
 #include "MultiThreading/Dispatch.hpp"
 #include "Rendering/Window.hpp"
+#include "Rendering/FrameBuffer.hpp"
 #include <chrono>
 
 using namespace Pierre;
@@ -63,6 +64,7 @@ int main()
         config.Mode = WindowMode::Windowed;
 
         unique_ptr<Window> window = std::make_unique<Window>(config);
+        unique_ptr<ColorBuffer> colorBuffer = std::make_unique<ColorBuffer>(1, 1, Color{255, 0, 0, 255});
 
         while (!window->ShouldClose())
         {
@@ -70,11 +72,8 @@ int main()
             events.Key = TK_SPACE;
 
             window->PollEvents(events);
-
-            if (events.Resized)
-            {
-                std::println("Resized");
-            }
+            colorBuffer->ReallocateIfNeeded(window->GetWidth(), window->GetHeight());
+            window->Present(colorBuffer->GetData(), colorBuffer->GetAllocationSize());
         }
 
     } catch (const std::exception& exc)

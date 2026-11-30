@@ -39,6 +39,10 @@ namespace Pierre
         ~Window();
         bool ShouldClose() const;
         void PollEvents(WindowEvents& outEvents);
+        void Present(const void* data, const size_t size);
+
+        [[nodiscard]] uint GetWidth() const { return width; }
+        [[nodiscard]] uint GetHeight() const { return height; }
 
     private:
         void CreateWindow(const WindowConfig& config);
