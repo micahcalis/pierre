@@ -1,4 +1,5 @@
 #include "MultiThreading/Dispatch.hpp"
+#include "Rendering/Window.hpp"
 #include <chrono>
 
 using namespace Pierre;
@@ -29,31 +30,43 @@ int main()
 {
     try
     {
-        unique_ptr<ThreadPool> threadPool = std::make_unique<ThreadPool>();
-        unique_ptr<Dispatcher<DispatcherSize::S64>> dispatcher = std::make_unique<Dispatcher<DispatcherSize::S64>>(threadPool.get());
-        std::vector<float> results(10000);
+        // unique_ptr<ThreadPool> threadPool = std::make_unique<ThreadPool>();
+        // unique_ptr<Dispatcher<DispatcherSize::S64>> dispatcher = std::make_unique<Dispatcher<DispatcherSize::S64>>(threadPool.get());
+        // std::vector<float> results(10000);
 
-        TestContext context(results);
+        // TestContext context(results);
 
-        DispatchConfig<TestContext> config{};
-        config.context = &context;
-        config.dispatchFunc = [](const DispatchArgs& args, const TestContext& context) -> void {
-            TestDispatch(args, context);
-        };
+        // DispatchConfig<TestContext> config{};
+        // config.context = &context;
+        // config.dispatchFunc = [](const DispatchArgs& args, const TestContext& context) -> void {
+        //     TestDispatch(args, context);
+        // };
 
-        config.callback = []() -> void { std::println("Calculations Complete"); };
-        config.groupSize = 32;
-        config.taskCount = 10000;
-        config.priority = JobPriority::High;
+        // config.callback = []() -> void { std::println("Calculations Complete"); };
+        // config.groupSize = 32;
+        // config.taskCount = 10000;
+        // config.priority = JobPriority::High;
 
-        auto start = std::chrono::high_resolution_clock::now();
+        // auto start = std::chrono::high_resolution_clock::now();
 
-        auto& latch = dispatcher->Dispatch<TestContext>(config);
-        latch.Wait();
+        // auto& latch = dispatcher->Dispatch<TestContext>(config);
+        // latch.Wait();
 
-        auto end = std::chrono::high_resolution_clock::now();
-        auto time = end - start;
-        std::println("Time it took to compute: {}ms", time / std::chrono::milliseconds(1));
+        // auto end = std::chrono::high_resolution_clock::now();
+        // auto time = end - start;
+        // std::println("Time it took to compute: {}ms", time / std::chrono::milliseconds(1));
+        //
+        //
+        WindowConfig config{};
+        config.Width = 640;
+        config.Height = 480;
+
+        unique_ptr<Window> window = std::make_unique<Window>(config);
+
+        while (!window->ShouldClose())
+        {
+            window->PollEvents();
+        }
 
     } catch (const std::exception& exc)
     {
