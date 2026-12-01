@@ -1,4 +1,3 @@
-#include "MultiThreading/Dispatch.hpp"
 #include "Rendering/Renderer.hpp"
 
 using namespace Pierre;
@@ -8,7 +7,7 @@ int main()
     try
     {
         RendererConfig rendererConfig{};
-        rendererConfig.WindowMode = WindowMode::Fullscreen;
+        rendererConfig.WindowMode = WindowMode::Windowed;
         Renderer renderer(rendererConfig);
         renderer.RenderLoop();
     } catch (const std::exception& exc)

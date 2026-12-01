@@ -16,11 +16,36 @@ namespace Pierre
             WindowEvents events{};
             events.Key = TK_SPACE;
 
+            if (performanceTracker)
+                performanceTracker->Start();
+
             window->PollEvents(events);
+
+            if (performanceTracker)
+                performanceTracker->MarkTimeStamp("Polling");
+
             screenBuffer->ReallocateIfNeeded(window->GetWidth(), window->GetHeight());
             RenderContext renderContext = GetRenderContext();
             renderPipeline->Execute(renderContext);
+
+            if (performanceTracker)
+                performanceTracker->MarkTimeStamp("Render Loop");
+
             window->Present(screenBuffer->GetData(), screenBuffer->GetAllocationSize());
+
+            if (performanceTracker)
+                performanceTracker->MarkTimeStamp("Present");
+
+            if (performanceTracker)
+            {
+                string format;
+                performanceTracker->FrameReset(format);
+
+                if (format != "")
+                    performanceLog = format;
+
+                window->DebugLog(performanceLog);
+            }
         }
     }
 
@@ -29,7 +54,8 @@ namespace Pierre
         WindowConfig windowConfig{};
         windowConfig.Width = config.Width;
         windowConfig.Height = config.Height;
-        windowConfig.Mode = config.WindowMode;
+        windowConfig.WindowMode = config.WindowMode;
+        windowConfig.PresentMode = config.PresentMode;
 
         window = std::make_unique<Window>(windowConfig);
     }
@@ -45,6 +71,9 @@ namespace Pierre
     {
         threadPool = std::make_unique<ThreadPool>(config.threadCount);
         renderPipeline = std::make_unique<RenderPipeline>(threadPool.get());
+
+        if (config.trackPerformance)
+            performanceTracker = std::make_unique<PerformanceTracker>(500.0f);
     }
 
     RenderContext Renderer::GetRenderContext() const

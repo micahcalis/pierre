@@ -107,7 +107,7 @@ namespace Pierre
         {
             const uint clampedX = std::min(x, width - 1);
             const uint clampedY = std::min(y, height - 1);
-            return allocation[FlattenCoord(clampedX, clampedY)];
+            return allocation[FlattenCoord(clampedX, clampedY, width)];
         }
 
         void SetPixel(const uint x, const uint y, const T val)
@@ -115,7 +115,7 @@ namespace Pierre
             if (x >= width || y >= height)
                 return;
 
-            allocation[FlattenCoord(x, y)] = val;
+            allocation[FlattenCoord(x, y, width)] = val;
         }
 
         [[nodiscard]] T* GetData() { return allocation.get(); }
@@ -125,14 +125,15 @@ namespace Pierre
         [[nodiscard]] uint GetPixelCount() const { return pixelCount; }
         [[nodiscard]] size_t GetAllocationSize() const { return (size_t)pixelCount * sizeof(T); }
 
-        inline uint FlattenCoord(const uint x, const uint y) const
+        inline static uint FlattenCoord(const uint x, const uint y, const uint width)
         {
             return y * width + x;
         }
 
-        inline void ExpandIndex(const uint i,
+        inline static void ExpandIndex(const uint i,
+            const uint width,
             uint& outX,
-            uint& outY) const
+            uint& outY)
         {
             outX = i % width;
             outY = i / width;

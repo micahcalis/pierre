@@ -1,12 +1,18 @@
 #include "Window.hpp"
 
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #define NOMINMAX
+    #include <Windows.h>
+#endif
+
 namespace Pierre
 {
     static const string_view PIERRE_TITLE = "Pierre";
 
     Window::Window(const WindowConfig& config)
     {
-        CreateWindow(config);
+        PierreCreateWindow(config);
     }
 
     Window::~Window()
@@ -37,7 +43,7 @@ namespace Pierre
         outEvents.KeyHeld = tigrKeyHeld(window, outEvents.Key);
     }
 
-    void Window::CreateWindow(const WindowConfig& config)
+    void Window::PierreCreateWindow(const WindowConfig& config)
     {
         if (config.Width == 0 || config.Height == 0)
         {
@@ -48,10 +54,11 @@ namespace Pierre
 
         int flags = TIGR_AUTO;
 
-        if (config.Mode == WindowMode::Fullscreen)
+        if (config.WindowMode == WindowMode::Fullscreen)
             flags |= TIGR_FULLSCREEN;
 
         window = tigrWindow(config.Width, config.Height, PIERRE_TITLE.data(), flags);
+        SetVSync(config.PresentMode);
 
         if (window == nullptr)
         {
@@ -64,5 +71,24 @@ namespace Pierre
         size_t windowSize = (size_t)(window->w * window->h) * sizeof(TPixel);
         size_t copySize = std::min(size, windowSize);
         memcpy(window->pix, data, copySize);
+    }
+
+    void Window::DebugLog(const string& log)
+    {
+        tigrPrint(window, tfont, 10, 10, tigrRGB(0xff, 0xff, 0xff), log.c_str());
+    }
+
+    void Window::SetVSync(const PresentMode mode)
+    {
+#ifdef _WIN32
+        using PFNWGLSWAPINTERVALEXTPROC = BOOL(WINAPI*)(int);
+        auto wglSwapIntervalEXT = reinterpret_cast<PFNWGLSWAPINTERVALEXTPROC>(
+            wglGetProcAddress("wglSwapIntervalEXT"));
+
+        if (wglSwapIntervalEXT != nullptr)
+        {
+            wglSwapIntervalEXT(mode == PresentMode::Synced ? 1 : 0);
+        }
+#endif
     }
 } // namespace Pierre

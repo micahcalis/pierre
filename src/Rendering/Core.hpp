@@ -6,6 +6,9 @@
 #include <print>
 #include <algorithm>
 #include <array>
+#include <vector>
+#include <chrono>
+#include <unordered_map>
 
 namespace Pierre
 {
@@ -15,6 +18,11 @@ namespace Pierre
     using std::string_view;
     using std::array;
     using std::unique_ptr;
+    using std::vector;
+    using Clock = std::chrono::high_resolution_clock;
+    using Milliseconds = std::chrono::duration<float, std::milli>;
+    using Time = std::chrono::time_point<std::chrono::high_resolution_clock>;
+    using std::unordered_map;
 
     template<class... Args>
     inline static void RenderingError(std::format_string<Args...> fmt, Args&&... args)

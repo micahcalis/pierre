@@ -11,11 +11,18 @@ namespace Pierre
         Windowed
     };
 
+    enum class PresentMode
+    {
+        Uncapped,
+        Synced
+    };
+
     struct WindowConfig
     {
         uint Width = 1;
         uint Height = 1;
-        WindowMode Mode = WindowMode::Windowed;
+        WindowMode WindowMode = WindowMode::Windowed;
+        PresentMode PresentMode = PresentMode::Uncapped;
     };
 
     struct WindowEvents
@@ -40,11 +47,13 @@ namespace Pierre
         bool ShouldClose() const;
         void PollEvents(WindowEvents& outEvents);
         void Present(const void* data, const size_t size);
+        void DebugLog(const string& log);
 
         [[nodiscard]] uint GetWidth() const { return width; }
         [[nodiscard]] uint GetHeight() const { return height; }
 
     private:
-        void CreateWindow(const WindowConfig& config);
+        void PierreCreateWindow(const WindowConfig& config);
+        void SetVSync(const PresentMode mode);
     };
 } // namespace Pierre

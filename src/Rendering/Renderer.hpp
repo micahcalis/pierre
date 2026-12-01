@@ -4,6 +4,7 @@
 #include "Window.hpp"
 #include "FrameBuffer.hpp"
 #include "RenderPipeline.hpp"
+#include "PerformanceTracker.hpp"
 
 namespace Pierre
 {
@@ -12,8 +13,10 @@ namespace Pierre
         uint Width = 640;
         uint Height = 480;
         WindowMode WindowMode = WindowMode::Windowed;
+        PresentMode PresentMode = PresentMode::Uncapped;
         Color ScreenClearColor = {0, 0, 0, 0};
         uint threadCount = 0;
+        bool trackPerformance = true;
     };
 
     class Renderer
@@ -23,6 +26,8 @@ namespace Pierre
         unique_ptr<ColorBuffer> screenBuffer = nullptr;
         unique_ptr<ThreadPool> threadPool = nullptr;
         unique_ptr<RenderPipeline> renderPipeline = nullptr;
+        unique_ptr<PerformanceTracker> performanceTracker = nullptr;
+        string performanceLog = "";
 
     public:
         Renderer(const RendererConfig& config);
