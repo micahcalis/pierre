@@ -5,7 +5,6 @@ namespace Pierre
     ThreadPool::ThreadPool(uint numThreads)
     {
         uint systemThreadCount = GetSystemThreadCount();
-        std::println("System Thread Count: {}", systemThreadCount);
 
         if (numThreads > systemThreadCount)
         {

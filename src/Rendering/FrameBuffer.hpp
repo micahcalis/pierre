@@ -125,10 +125,17 @@ namespace Pierre
         [[nodiscard]] uint GetPixelCount() const { return pixelCount; }
         [[nodiscard]] size_t GetAllocationSize() const { return (size_t)pixelCount * sizeof(T); }
 
-    private:
         inline uint FlattenCoord(const uint x, const uint y) const
         {
             return y * width + x;
+        }
+
+        inline void ExpandIndex(const uint i,
+            uint& outX,
+            uint& outY) const
+        {
+            outX = i % width;
+            outY = i / width;
         }
     };
 

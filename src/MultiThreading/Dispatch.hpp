@@ -40,12 +40,12 @@ namespace Pierre
     template<typename Context>
     struct DispatchConfig
     {
-        DispatchFunc<Context> dispatchFunc = nullptr;
-        Context* context = nullptr;
-        uint taskCount{};
-        uint groupSize{};
-        function<void()> callback = nullptr;
-        JobPriority priority = JobPriority::Top;
+        DispatchFunc<Context> DispatchFunc = nullptr;
+        Context* ContextP = nullptr;
+        uint TaskCount{};
+        uint GroupSize{};
+        function<void()> Callback = nullptr;
+        JobPriority Priority = JobPriority::Top;
     };
 
     enum class DispatcherSize : uint
@@ -84,16 +84,16 @@ namespace Pierre
                     (uint)MAX_DISPATCHES);
             }
 
-            uint numGroups = CalculateNumGroups(config.taskCount, config.groupSize);
-            currentLatch.Reset(numGroups, config.callback);
+            uint numGroups = CalculateNumGroups(config.TaskCount, config.GroupSize);
+            currentLatch.Reset(numGroups, config.Callback);
 
             for (uint i = 0; i < numGroups; i++)
             {
-                threadPool->EnqueueJob(config.priority,
-                    [func = config.dispatchFunc,
-                        ctx = config.context,
-                        groupSize = config.groupSize,
-                        taskCount = config.taskCount,
+                threadPool->EnqueueJob(config.Priority,
+                    [func = config.DispatchFunc,
+                        ctx = config.ContextP,
+                        groupSize = config.GroupSize,
+                        taskCount = config.TaskCount,
                         &currentLatch,
                         i]() {
                         ThreadGroupTask<Context>(func, *ctx, i, groupSize, taskCount);
