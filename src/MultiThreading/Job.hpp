@@ -4,9 +4,7 @@
 
 namespace Pierre
 {
-    static const uint NUM_JOB_PRIORITIES = 7;
-
-    enum class JobPriority : uint
+    enum class JobPriority : uint8_t
     {
         Top = 6,
         High = 5,
@@ -16,6 +14,8 @@ namespace Pierre
         Low = 1,
         Bottom = 0,
     };
+
+    constexpr uint8_t NUM_JOB_PRIORITIES = std::to_underlying(JobPriority::Top) + 1;
 
     struct Job
     {

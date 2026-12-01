@@ -5,7 +5,6 @@ namespace Pierre
     ThreadPool::ThreadPool(uint numThreads)
     {
         uint systemThreadCount = GetSystemThreadCount();
-        std::println("System Thread Count: {}", systemThreadCount);
 
         if (numThreads > systemThreadCount)
         {
@@ -26,11 +25,6 @@ namespace Pierre
         {
             threads[i].StopQueue();
         }
-
-        for (uint i = 0; i < numThreads; i++)
-        {
-            threads[i].Join();
-        }
     }
 
     void ThreadPool::WaitAll()
@@ -50,7 +44,7 @@ namespace Pierre
     uint ThreadPool::GetBestContenderIndex(const JobPriority priority)
     {
         float mean = 1.0f - (static_cast<float>(priority) / static_cast<float>(NUM_JOB_PRIORITIES - 1));
-        float stdDev = GetContenderStandardDev(priority, mean);
+        float stdDev = GetStandardDev(mean);
 
         float lowestScore = FLT_MAX;
         uint lowestIndex = 0;
@@ -74,7 +68,7 @@ namespace Pierre
         return lowestIndex;
     }
 
-    float ThreadPool::GetContenderStandardDev(const JobPriority priority, const float mean)
+    float ThreadPool::GetStandardDev(const float mean)
     {
         float totalClog = 0.0f;
         float totalJobs = 0.0f;
@@ -116,7 +110,7 @@ namespace Pierre
 
         for (uint i = 0; i < numThreads; i++)
         {
-            threads[i].WakeUp(tryStealTask);
+            threads[i].Start(tryStealTask);
         }
     }
 

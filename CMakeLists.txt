@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MultiThreadingExcercise LANGUAGES CXX)
+project(MultiThreadingExcercise LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,18 @@ foreach(OUTPUTCONFIG ${CMAKE_CONFIGURATION_TYPES})
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${OUTPUTCONFIG} "${CMAKE_SOURCE_DIR}/bin")
 endforeach()
 
+add_library(tigr STATIC
+    "${CMAKE_SOURCE_DIR}/vendor/Tigr/tigr.c"
+)
+
+target_compile_definitions(tigr PRIVATE TIGR_DO_NOT_PRESERVE_WINDOW_POSITION)
+
+target_include_directories(tigr PUBLIC
+    "${CMAKE_SOURCE_DIR}/src"
+    "${CMAKE_SOURCE_DIR}/vendor/Tigr"
+)
+target_link_libraries(tigr PUBLIC opengl32 gdi32)
+
 file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
@@ -23,3 +35,5 @@ add_executable(Pierre ${PROJECT_SOURCES})
 if(LTO_SUPPORTED AND CMAKE_BUILD_TYPE STREQUAL "Release")
     set_property(TARGET Pierre PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
+
+target_link_libraries(Pierre PRIVATE tigr)

@@ -1,0 +1,32 @@
+#pragma once
+
+#include <iostream>
+#include <cstdint>
+#include <string>
+#include <print>
+#include <algorithm>
+#include <array>
+#include <vector>
+#include <chrono>
+#include <unordered_map>
+
+namespace Pierre
+{
+    using uint = uint32_t;
+    using uint8 = uint8_t;
+    using std::string;
+    using std::string_view;
+    using std::array;
+    using std::unique_ptr;
+    using std::vector;
+    using Clock = std::chrono::high_resolution_clock;
+    using Milliseconds = std::chrono::duration<float, std::milli>;
+    using Time = std::chrono::time_point<std::chrono::high_resolution_clock>;
+    using std::unordered_map;
+
+    template<class... Args>
+    inline static void RenderingError(std::format_string<Args...> fmt, Args&&... args)
+    {
+        throw std::runtime_error("[RENDERING ERROR] " + std::format(fmt, std::forward<Args>(args)...));
+    }
+} // namespace Pierre

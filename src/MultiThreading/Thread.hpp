@@ -14,14 +14,14 @@ namespace Pierre
         bool stopQueue = true;
         priority_queue<Job> jobQueue;
         Counter pendingJobs{};
-        thread threadHandle;
+        jthread threadHandle;
         function<bool(Job&)> tryStealTask = nullptr;
 
     public:
         Thread();
         ~Thread();
 
-        void WakeUp(function<bool(Job&)> tryStealTask);
+        void Start(function<bool(Job&)> tryStealTask);
         void PushJob(Job job);
         void StopQueue();
         void Join();

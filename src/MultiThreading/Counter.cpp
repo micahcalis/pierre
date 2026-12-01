@@ -2,19 +2,19 @@
 
 namespace Pierre
 {
-    Counter::Counter()
-        : counter(0)
+    Counter::Counter(const uint start)
+        : counter(start)
     {
     }
 
-    uint Counter::AddAtomic(uint value)
+    uint Counter::AddAtomic(uint value, memory_order order)
     {
-        return counter.fetch_add(value, std::memory_order_acq_rel);
+        return counter.fetch_add(value, order);
     }
 
-    uint Counter::SubAtomic(uint value)
+    uint Counter::SubAtomic(uint value, memory_order order)
     {
-        uint prev = counter.fetch_sub(value, std::memory_order_acq_rel);
+        uint prev = counter.fetch_sub(value, order);
 
         if (prev == value)
         {
@@ -24,24 +24,27 @@ namespace Pierre
         return prev;
     }
 
-    uint Counter::ReadAtomic() const
+    uint Counter::ReadAtomic(memory_order order) const
     {
-        return counter.load(std::memory_order_acquire);
+        return counter.load(order);
     }
 
     void Counter::Reset()
     {
-        counter.store(0, std::memory_order_release);
+        const uint prev = counter.exchange(0, memory_order::release);
+
+        if (prev != 0)
+        {
+            counter.notify_all();
+        }
     }
 
     void Counter::Wait()
     {
-        uint current = ReadAtomic();
-
-        while (current != 0)
+        uint current;
+        while ((current = ReadAtomic()) != 0)
         {
-            counter.wait(current, std::memory_order_acquire);
-            current = ReadAtomic();
+            counter.wait(current, memory_order::relaxed);
         }
     }
 } // namespace Pierre
