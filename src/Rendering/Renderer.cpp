@@ -78,9 +78,11 @@ namespace Pierre
 
     RenderContext Renderer::GetRenderContext() const
     {
-        return {
-            .ScreenBuffer = screenBuffer.get(),
-            .ScreenWidth = screenBuffer->GetWidth(),
-            .ScreenHeight = screenBuffer->GetHeight()};
+        RenderContext context;
+        context.ScreenBuffer = screenBuffer.get();
+        context.DestDimensions = uvec2(screenBuffer->GetWidth(), screenBuffer->GetHeight());
+        context.DestTileSize = screenBuffer->GetTileSize();
+
+        return context;
     }
 } // namespace Pierre

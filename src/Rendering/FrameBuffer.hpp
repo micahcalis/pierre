@@ -41,6 +41,14 @@ namespace Pierre
         }
     };
 
+    enum class TileSize : uint
+    {
+        S8 = 8,
+        S16 = 16,
+        S32 = 32,
+        S64 = 64,
+    };
+
     template<typename T>
     class FrameBuffer
     {
@@ -50,15 +58,18 @@ namespace Pierre
         uint height{};
         uint pixelCount{};
         T clearColor{};
+        TileSize tileSize{};
 
     public:
         FrameBuffer(uint width,
             uint height,
-            T clearColor)
+            T clearColor,
+            TileSize tileSize = TileSize::S32)
             : width(width)
             , height(height)
             , pixelCount(width * height)
             , clearColor(clearColor)
+            , tileSize(tileSize)
         {
             if (width == 0 || height == 0)
             {
@@ -118,14 +129,25 @@ namespace Pierre
             allocation[FlattenCoord(x, y, width)] = val;
         }
 
+        void SetPixel(const uint i, const T val)
+        {
+            if (i >= pixelCount)
+                return;
+
+            allocation[i] = val;
+        }
+
         [[nodiscard]] T* GetData() { return allocation.get(); }
         [[nodiscard]] const T* GetData() const { return allocation.get(); }
         [[nodiscard]] uint GetWidth() const { return width; }
         [[nodiscard]] uint GetHeight() const { return height; }
         [[nodiscard]] uint GetPixelCount() const { return pixelCount; }
         [[nodiscard]] size_t GetAllocationSize() const { return (size_t)pixelCount * sizeof(T); }
+        [[nodiscard]] TileSize GetTileSize() const { return tileSize; }
 
-        inline static uint FlattenCoord(const uint x, const uint y, const uint width)
+        inline static uint FlattenCoord(const uint x,
+            const uint y,
+            const uint width)
         {
             return y * width + x;
         }
@@ -137,6 +159,85 @@ namespace Pierre
         {
             outX = i % width;
             outY = i / width;
+        }
+
+        inline static uint FlattenCoordTile(const uint x,
+            const uint y,
+            const uint width,
+            const TileSize tileSize)
+        {
+            const uint uTileSize = static_cast<uint>(tileSize);
+            const uint tileSizeSquare = uTileSize * uTileSize;
+            const uint numTilesX = (width + uTileSize - 1) / uTileSize;
+            const uint tileX = x / uTileSize;
+            const uint tileY = y / uTileSize;
+            const uint tileIndex = tileY * numTilesX + tileX;
+            const uint localX = x % uTileSize;
+            const uint localY = y % uTileSize;
+            const uint subTileIndex = localY * uTileSize + localX;
+
+            return tileIndex * tileSizeSquare + subTileIndex;
+        }
+
+        inline static void ExpandIndexTile(const uint i,
+            const uint width,
+            const TileSize tileSize,
+            uint& outX,
+            uint& outY)
+        {
+            const uint uTileSize = static_cast<uint>(tileSize);
+            const uint tileSizeSquare = uTileSize * uTileSize;
+            const uint tileIndex = i / tileSizeSquare;
+            const uint numTilesX = (width + uTileSize - 1) / uTileSize;
+            const uint tileX = tileIndex % numTilesX;
+            const uint tileY = tileIndex / numTilesX;
+            const uint subTileIndex = i % tileSizeSquare;
+
+            outX = (tileX * uTileSize) + (subTileIndex % uTileSize);
+            outY = (tileY * uTileSize) + (subTileIndex / uTileSize);
+        }
+
+        inline static uint PaddedTilePixelCount(const uint width,
+            const uint height,
+            const TileSize tileSize)
+        {
+            const uint uTileSize = static_cast<uint>(tileSize);
+            const uint tileSizeSquare = uTileSize * uTileSize;
+            const uint numTilesX = (width + uTileSize - 1) / uTileSize;
+            const uint numTilesY = (height + uTileSize - 1) / uTileSize;
+
+            return numTilesX * numTilesY * tileSizeSquare;
+        }
+
+        inline static void GroupLoopStartEnd(const uint width,
+            const uint height,
+            const TileSize tileSize,
+            const uint threadId,
+            uint& outStartX,
+            uint& outStartY,
+            uint& outEndX,
+            uint& outEndY)
+        {
+            const uint uTileSize = static_cast<uint>(tileSize);
+            const uint numTilesX = (width + uTileSize - 1) / uTileSize;
+
+            const uint tileX = threadId % numTilesX;
+            const uint tileY = threadId / numTilesX;
+
+            outStartX = tileX * uTileSize;
+            outStartY = tileY * uTileSize;
+            outEndX = std::min(outStartX + uTileSize, width);
+            outEndY = std::min(outStartY + uTileSize, height);
+        }
+
+        inline static uint GetTaskCount(const uint width,
+            const uint height,
+            const TileSize tileSize)
+        {
+            const uint uTileSize = static_cast<uint>(tileSize);
+            const uint numTilesX = (width + uTileSize - 1) / uTileSize;
+            const uint numTilesY = (height + uTileSize - 1) / uTileSize;
+            return numTilesX * numTilesY;
         }
     };
 

@@ -11,9 +11,9 @@ namespace Pierre
     {
         uint x;
         uint y;
-        ColorBuffer::ExpandIndex(args.threadId, context.ScreenWidth, x, y);
-        float u = static_cast<float>(x) / static_cast<float>(context.ScreenWidth);
-        float v = 1.0f - static_cast<float>(y) / static_cast<float>(context.ScreenHeight);
+        ColorBuffer::ExpandIndex(args.threadId, context.DestDimensions.x, x, y);
+        float u = static_cast<float>(x) / static_cast<float>(context.DestDimensions.x);
+        float v = 1.0f - static_cast<float>(y) / static_cast<float>(context.DestDimensions.y);
 
         context.ScreenBuffer->SetPixel(x, y, Color::FromNormalizedFloatingPoint({u, v, 0, 0}));
     }
@@ -22,17 +22,24 @@ namespace Pierre
     {
         context.ScreenBuffer->Clear();
 
-        DispatchConfig<RenderContext> config{};
-        config.ContextP = &context;
-        config.DispatchFunc = [](const DispatchArgs& args, const RenderContext& ctxt) -> void {
-            TestFakeShader(args, ctxt);
-        };
+        // DispatchConfig<RenderContext> config{};
+        // config.ContextP = &context;
+        // config.DispatchFunc = [](const DispatchArgs& args, const RenderContext& ctxt) -> void {
+        //     TestFakeShader(args, ctxt);
+        // };
 
-        config.GroupSize = 32 * 32;
-        config.TaskCount = context.ScreenBuffer->GetPixelCount();
-        config.Priority = JobPriority::High;
+        // config.GroupSize = 32 * 32;
+        // config.TaskCount = context.ScreenBuffer->GetPixelCount();
+        // config.Priority = JobPriority::High;
 
-        auto& latch = dispatcher->Dispatch<RenderContext>(config);
+        // auto& latch = dispatcher->Dispatch<RenderContext>(config);
+
+        TestFragModule module{};
+
+        CallbackLatch& latch = module.QueueRenderModule<DispatcherSize::S512>(context,
+            dispatcher.get(),
+            JobPriority::High);
+
         latch.Wait();
     }
 } // namespace Pierre

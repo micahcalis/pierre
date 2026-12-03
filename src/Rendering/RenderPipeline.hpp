@@ -4,14 +4,38 @@
 #include "FrameBuffer.hpp"
 #include "MultiThreading/ThreadPool.hpp"
 #include "MultiThreading/Dispatch.hpp"
+#include "Geometry/RenderModules.hpp"
 
 namespace Pierre
 {
-    struct RenderContext
+    struct TestVertexOut
+    {
+        uvec2 PixelPos{};
+    };
+
+    struct RenderContext : public FragmentContext
     {
         ColorBuffer* ScreenBuffer = nullptr;
-        const uint ScreenWidth = 0;
-        const uint ScreenHeight = 0;
+    };
+
+    PIERRE_FRAG_TRAITS(TestTraits, TestFragModule, Color, TestVertexOut, RenderContext)
+
+    class TestFragModule : public FragmentModule<TestTraits>
+    {
+    public:
+        Pixel Frag(const Context& context,
+            const VertexOut& vertexOut) const
+        {
+            float u = static_cast<float>(vertexOut.PixelPos.x) / static_cast<float>(context.DestDimensions.x);
+            float v = 1.0f - static_cast<float>(vertexOut.PixelPos.y) / static_cast<float>(context.DestDimensions.y);
+
+            return Color::FromNormalizedFloatingPoint({u, v, 0, 0});
+        }
+
+        FrameBuffer<Pixel>* GetDestination(const Context& context) const
+        {
+            return context.ScreenBuffer;
+        }
     };
 
     class RenderPipeline
