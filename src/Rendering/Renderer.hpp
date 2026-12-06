@@ -29,6 +29,10 @@ namespace Pierre
         unique_ptr<PerformanceTracker> performanceTracker = nullptr;
         string performanceLog = "";
 
+        // TEMPORARY
+        unique_ptr<StructuredBuffer<TestVertexIn>> meshInputBuffer = nullptr;
+        unique_ptr<StructuredBuffer<TestVertexOut>> vertexBuffer = nullptr;
+
     public:
         Renderer(const RendererConfig& config);
         void RenderLoop();

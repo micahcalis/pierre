@@ -65,6 +65,20 @@ namespace Pierre
         screenBuffer = std::make_unique<ColorBuffer>(config.Width,
             config.Height,
             config.ScreenClearColor);
+
+        vector<TestVertexIn> vertices = {
+            {vec3(0.0f, -0.5f, 0.0f)},
+            {vec3(0.5f, 0.5f, 0.0f)},
+            {vec3(-0.5f, 0.5f, 0.0f)}};
+
+        meshInputBuffer = std::make_unique<StructuredBuffer<TestVertexIn>>(vertices.data(),
+            (uint)vertices.size(),
+            TestVertexIn());
+
+        TestVertexOut emptyOut{};
+
+        vertexBuffer = std::make_unique<StructuredBuffer<TestVertexOut>>((uint)vertices.size(),
+            TestVertexOut());
     }
 
     void Renderer::InitializeRenderPipeline(const RendererConfig& config)
@@ -82,6 +96,15 @@ namespace Pierre
         context.ScreenBuffer = screenBuffer.get();
         context.DestDimensions = uvec2(screenBuffer->GetWidth(), screenBuffer->GetHeight());
         context.DestTileSize = screenBuffer->GetTileSize();
+        context.MeshBuffer = meshInputBuffer.get();
+        context.VertexBuffer = vertexBuffer.get();
+        context.NumVertices = vertexBuffer->GetElementCount();
+        context.VertexGroupSize = 3;
+
+        const auto time = std::chrono::high_resolution_clock::now();
+        static const auto startTime = std::chrono::steady_clock::now();
+        const auto now = std::chrono::steady_clock::now();
+        context.Time = Seconds(now - startTime).count();
 
         return context;
     }

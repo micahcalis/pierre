@@ -21,6 +21,7 @@ namespace Pierre
     using std::vector;
     using Clock = std::chrono::high_resolution_clock;
     using Milliseconds = std::chrono::duration<float, std::milli>;
+    using Seconds = std::chrono::duration<float>;
     using Time = std::chrono::time_point<std::chrono::high_resolution_clock>;
     using std::unordered_map;
 

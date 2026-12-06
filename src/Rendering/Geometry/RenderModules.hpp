@@ -3,6 +3,7 @@
 #include "Core.hpp"
 #include "MultiThreading/Dispatch.hpp"
 #include "../FrameBuffer.hpp"
+#include "../StructuredBuffer.hpp"
 
 namespace Pierre
 {
@@ -10,7 +11,6 @@ namespace Pierre
     concept RenderModuleTraits = requires {
         typename T::Derived;
         typename T::Context;
-        typename T::PipelineData;
     };
 
     template<RenderModuleTraits Traits>
@@ -19,7 +19,6 @@ namespace Pierre
     public:
         using Derived = typename Traits::Derived;
         using Context = typename Traits::Context;
-        using PipelineData = typename Traits::PipelineData;
 
         template<DispatcherSize size>
         CallbackLatch& QueueRenderModule(Context& context,
@@ -35,8 +34,7 @@ namespace Pierre
             config.Priority = jobPriority;
 
             config.DispatchFunc = [self](const DispatchArgs& args, const Context& ctxt) -> void {
-                PipelineData data{};
-                self->Main(args, ctxt, data);
+                self->Main(args, ctxt);
             };
 
             return dispatcher->Dispatch(config);
@@ -49,17 +47,80 @@ namespace Pierre
         uint GetTaskCount(const Context& context) const;
     };
 
+    struct VertexContext
+    {
+        uint NumVertices{};
+        uint VertexGroupSize{};
+    };
+
+    template<typename T>
+    concept VertexModuleTraits = RenderModuleTraits<T>
+        && requires(typename T::VertexIn vi, typename T::VertexOut vo) {
+               vi.PositionOS;
+               requires std::same_as<decltype(vi.PositionOS), vec3>;
+               vo.PositionCS;
+               requires std::same_as<decltype(vo.PositionCS), vec4>;
+               requires std::derived_from<typename T::Context, VertexContext>;
+           };
+
+#define PIERRE_VERT_TRAITS(TraitsName, ModuleClass, VertexOutType, VertexInType, ContextType) \
+    class ModuleClass;                                                                        \
+    struct TraitsName                                                                         \
+    {                                                                                         \
+        using Derived = ModuleClass;                                                          \
+        using VertexOut = VertexOutType;                                                      \
+        using VertexIn = VertexInType;                                                        \
+        using Context = ContextType;                                                          \
+    };
+
     struct FragmentContext
     {
         uvec2 DestDimensions{};
         TileSize DestTileSize{};
     };
 
+    template<VertexModuleTraits Traits>
+    class VertexModule : public RenderStageModule<Traits>
+    {
+    public:
+        using VertexIn = typename Traits::VertexIn;
+        using VertexOut = typename Traits::VertexOut;
+        using Context = typename RenderStageModule<Traits>::Context;
+        using Derived = typename RenderStageModule<Traits>::Derived;
+
+        VertexOut Vert(const Context& context,
+            const VertexIn& vertexIn) const;
+
+        StructuredBuffer<VertexIn>* GetInputBuffer(const Context& context) const;
+        StructuredBuffer<VertexOut>* GetOutputBuffer(const Context& context) const;
+
+        void Main(const DispatchArgs& args,
+            const Context& context) const
+        {
+            const auto& self = static_cast<const Derived&>(*this);
+
+            const StructuredBuffer<VertexIn>* src = self.GetInputBuffer(context);
+            StructuredBuffer<VertexOut>* dest = self.GetOutputBuffer(context);
+
+            const VertexIn& input = src->GetElement(args.threadId);
+            dest->SetElement(args.threadId, self.Vert(context, input));
+        }
+
+        uint GetGroupSize(const Context& context) const
+        {
+            return context.VertexGroupSize;
+        }
+
+        uint GetTaskCount(const Context& context) const
+        {
+            return context.NumVertices;
+        }
+    };
+
     template<typename T>
     concept FragmentModuleTraits = RenderModuleTraits<T>
         && requires(typename T::VertexOut v) {
                typename T::Pixel;
-               requires std::same_as<typename T::PipelineData, typename T::VertexOut>;
                v.PixelPos;
                requires std::same_as<decltype(v.PixelPos), uvec2>;
                requires std::derived_from<typename T::Context, FragmentContext>;
@@ -72,7 +133,6 @@ namespace Pierre
         using Derived = ModuleClass;                                                       \
         using Pixel = PixelType;                                                           \
         using VertexOut = VertexOutType;                                                   \
-        using PipelineData = VertexOutType;                                                \
         using Context = ContextType;                                                       \
     };
 
@@ -93,8 +153,7 @@ namespace Pierre
         FrameBuffer<Pixel>* GetDestination(const Context& context) const;
 
         void Main(const DispatchArgs& args,
-            const Context& context,
-            VertexOut& vertexOut) const
+            const Context& context) const
         {
             const auto& self = static_cast<const Derived&>(*this);
             FrameBuffer<Pixel>* dest = self.GetDestination(context);
@@ -117,6 +176,8 @@ namespace Pierre
             {
                 for (uint x = startX; x < endX; ++x)
                 {
+                    // TEMPORARY: SHOULD GET FROM INPUT BUFFER
+                    VertexOut vertexOut{};
                     vertexOut.PixelPos = glm::uvec2(x, y);
                     dest->SetPixel(x, y, self.Frag(context, vertexOut));
                 }

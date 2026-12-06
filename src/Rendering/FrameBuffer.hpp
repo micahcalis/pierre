@@ -61,10 +61,10 @@ namespace Pierre
         TileSize tileSize{};
 
     public:
-        FrameBuffer(uint width,
-            uint height,
-            T clearColor,
-            TileSize tileSize = TileSize::S32)
+        FrameBuffer(const uint width,
+            const uint height,
+            const T clearColor,
+            const TileSize tileSize = TileSize::S32)
             : width(width)
             , height(height)
             , pixelCount(width * height)
@@ -87,7 +87,7 @@ namespace Pierre
             std::fill_n(allocation.get(), pixelCount, clearColor);
         }
 
-        void Reallocate(uint newWidth, uint newHeight)
+        void Reallocate(const uint newWidth, const uint newHeight)
         {
             if (newWidth == 0 || newHeight == 0)
             {
@@ -105,7 +105,7 @@ namespace Pierre
             Clear();
         }
 
-        bool ReallocateIfNeeded(uint newWidth, uint newHeight)
+        bool ReallocateIfNeeded(const uint newWidth, const uint newHeight)
         {
             if (newWidth == width && newHeight == height)
                 return false;

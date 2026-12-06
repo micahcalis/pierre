@@ -7,39 +7,22 @@ namespace Pierre
     {
     }
 
-    static void TestFakeShader(const DispatchArgs& args, const RenderContext& context)
-    {
-        uint x;
-        uint y;
-        ColorBuffer::ExpandIndex(args.threadId, context.DestDimensions.x, x, y);
-        float u = static_cast<float>(x) / static_cast<float>(context.DestDimensions.x);
-        float v = 1.0f - static_cast<float>(y) / static_cast<float>(context.DestDimensions.y);
-
-        context.ScreenBuffer->SetPixel(x, y, Color::FromNormalizedFloatingPoint({u, v, 0, 0}));
-    }
-
     void RenderPipeline::Execute(RenderContext& context)
     {
         context.ScreenBuffer->Clear();
 
-        // DispatchConfig<RenderContext> config{};
-        // config.ContextP = &context;
-        // config.DispatchFunc = [](const DispatchArgs& args, const RenderContext& ctxt) -> void {
-        //     TestFakeShader(args, ctxt);
-        // };
+        TestVertModule vertModule{};
+        CallbackLatch& vertLatch = vertModule.QueueRenderModule<DispatcherSize::S512>(context,
+            dispatcher.get(),
+            JobPriority::Low);
 
-        // config.GroupSize = 32 * 32;
-        // config.TaskCount = context.ScreenBuffer->GetPixelCount();
-        // config.Priority = JobPriority::High;
+        vertLatch.Wait();
 
-        // auto& latch = dispatcher->Dispatch<RenderContext>(config);
-
-        TestFragModule module{};
-
-        CallbackLatch& latch = module.QueueRenderModule<DispatcherSize::S512>(context,
+        TestFragModule fragModule{};
+        CallbackLatch& fragLatch = fragModule.QueueRenderModule<DispatcherSize::S512>(context,
             dispatcher.get(),
             JobPriority::High);
 
-        latch.Wait();
+        fragLatch.Wait();
     }
 } // namespace Pierre
