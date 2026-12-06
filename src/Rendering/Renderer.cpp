@@ -75,10 +75,12 @@ namespace Pierre
             (uint)vertices.size(),
             TestVertexIn());
 
-        TestVertexOut emptyOut{};
-
         vertexBuffer = std::make_unique<StructuredBuffer<TestVertexOut>>((uint)vertices.size(),
             TestVertexOut());
+
+        uint geomCount = (uint)vertices.size() / std::to_underlying(GeometryType::Triangle);
+        geometryBuffer = std::make_unique<StructuredBuffer<TestGeomOut>>(geomCount,
+            TestGeomOut());
     }
 
     void Renderer::InitializeRenderPipeline(const RendererConfig& config)
@@ -98,6 +100,7 @@ namespace Pierre
         context.DestTileSize = screenBuffer->GetTileSize();
         context.MeshBuffer = meshInputBuffer.get();
         context.VertexBuffer = vertexBuffer.get();
+        context.GeometryBuffer = geometryBuffer.get();
         context.NumVertices = vertexBuffer->GetElementCount();
         context.VertexGroupSize = 3;
 

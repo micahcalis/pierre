@@ -14,9 +14,16 @@ namespace Pierre
         TestVertModule vertModule{};
         CallbackLatch& vertLatch = vertModule.QueueRenderModule<DispatcherSize::S512>(context,
             dispatcher.get(),
-            JobPriority::Low);
+            JobPriority::MediumLow);
 
         vertLatch.Wait();
+
+        TestGeomModule geomModule{};
+        CallbackLatch& geomLatch = geomModule.QueueRenderModule<DispatcherSize::S512>(context,
+            dispatcher.get(),
+            JobPriority::Low);
+
+        geomLatch.Wait();
 
         TestFragModule fragModule{};
         CallbackLatch& fragLatch = fragModule.QueueRenderModule<DispatcherSize::S512>(context,

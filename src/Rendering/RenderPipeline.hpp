@@ -5,6 +5,7 @@
 #include "MultiThreading/ThreadPool.hpp"
 #include "MultiThreading/Dispatch.hpp"
 #include "Geometry/RenderModules.hpp"
+#include "Geometry/GeometryFunctions.hpp"
 
 namespace Pierre
 {
@@ -19,12 +20,19 @@ namespace Pierre
         uvec2 PixelPos{};
     };
 
+    struct TestGeomOut
+    {
+        ScreenAABB AABB{};
+        array<TestVertexOut, std::to_underlying(GeometryType::Triangle)> Vertices{};
+    };
+
     struct RenderContext : public FragmentContext
         , public VertexContext
     {
         ColorBuffer* ScreenBuffer = nullptr;
         StructuredBuffer<TestVertexIn>* MeshBuffer = nullptr;
         StructuredBuffer<TestVertexOut>* VertexBuffer = nullptr;
+        StructuredBuffer<TestGeomOut>* GeometryBuffer = nullptr;
         float Time{};
     };
 
@@ -47,6 +55,38 @@ namespace Pierre
         StructuredBuffer<VertexOut>* GetOutputBuffer(const Context& context) const
         {
             return context.VertexBuffer;
+        }
+    };
+
+    PIERRE_GEOM_TRAITS(TestGeomTraits, TestGeomModule, TestGeomOut, TestVertexOut, RenderContext);
+
+    class TestGeomModule : public GeometryModule<GeometryType::Triangle, TestGeomTraits>
+    {
+    public:
+        GeometryOut Geom(const Context& context,
+            const GeomVertices& vertices) const
+        {
+            GeometryOut out{};
+
+            out.AABB = GeometryFunctions::ComputeAABB<GeometryType::Triangle>(
+                {vertices[0].PositionCS,
+                    vertices[1].PositionCS,
+                    vertices[2].PositionCS},
+                context.DestDimensions);
+
+            out.Vertices = vertices;
+
+            return out;
+        }
+
+        StructuredBuffer<GeometryIn>* GetInputBuffer(const Context& context) const
+        {
+            return context.VertexBuffer;
+        }
+
+        StructuredBuffer<GeometryOut>* GetOutputBuffer(const Context& context) const
+        {
+            return context.GeometryBuffer;
         }
     };
 

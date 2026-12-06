@@ -73,12 +73,6 @@ namespace Pierre
         using Context = ContextType;                                                          \
     };
 
-    struct FragmentContext
-    {
-        uvec2 DestDimensions{};
-        TileSize DestTileSize{};
-    };
-
     template<VertexModuleTraits Traits>
     class VertexModule : public RenderStageModule<Traits>
     {
@@ -115,6 +109,98 @@ namespace Pierre
         {
             return context.NumVertices;
         }
+    };
+
+    struct ScreenAABB
+    {
+        ivec2 Min{1, 1};
+        ivec2 Max{0, 0};
+
+        constexpr bool IsValid() const
+        {
+            return Min.x <= Max.x && Min.y <= Max.y;
+        }
+    };
+
+    enum class GeometryType : uint
+    {
+        Triangle = 3,
+        Bezier = 4
+    };
+
+    template<typename T, GeometryType GeomType>
+    concept GeometryModuleTraits = RenderModuleTraits<T>
+        && requires(typename T::GeometryIn gi, typename T::GeometryOut go) {
+               gi.PositionCS;
+               requires std::same_as<decltype(gi.PositionCS), vec4>;
+               go.Vertices;
+               requires std::same_as<decltype(go.Vertices), array<typename T::GeometryIn, std::to_underlying(GeomType)>>;
+               go.AABB;
+               requires std::same_as<decltype(go.AABB), ScreenAABB>;
+               requires std::derived_from<typename T::Context, VertexContext>;
+           };
+
+#define PIERRE_GEOM_TRAITS(TraitsName, ModuleClass, GeometryOutType, GeometryInType, ContextType) \
+    class ModuleClass;                                                                            \
+    struct TraitsName                                                                             \
+    {                                                                                             \
+        using Derived = ModuleClass;                                                              \
+        using GeometryOut = GeometryOutType;                                                      \
+        using GeometryIn = GeometryInType;                                                        \
+        using Context = ContextType;                                                              \
+    };
+
+    static const uint GEOM_LISTS_PER_GROUP = 32;
+
+    template<GeometryType GeomType, GeometryModuleTraits<GeomType> Traits>
+    class GeometryModule : public RenderStageModule<Traits>
+    {
+    public:
+        using GeometryIn = typename Traits::GeometryIn;
+        using GeometryOut = typename Traits::GeometryOut;
+        using Context = typename RenderStageModule<Traits>::Context;
+        using Derived = typename RenderStageModule<Traits>::Derived;
+        using GeomVertices = array<GeometryIn, std::to_underlying(GeomType)>;
+
+        GeometryOut Geom(const Context& context,
+            const GeomVertices& vertices) const;
+
+        StructuredBuffer<GeometryIn>* GetInputBuffer(const Context& context) const;
+        StructuredBuffer<GeometryOut>* GetOutputBuffer(const Context& context) const;
+
+        void Main(const DispatchArgs& args,
+            const Context& context) const
+        {
+            const auto& self = static_cast<const Derived&>(*this);
+
+            const StructuredBuffer<GeometryIn>* src = self.GetInputBuffer(context);
+            StructuredBuffer<GeometryOut>* dest = self.GetOutputBuffer(context);
+
+            GeomVertices vertices{};
+            uint startIndex = args.threadId * std::to_underlying(GeomType);
+            for (uint i = 0; i < vertices.size(); i++)
+            {
+                vertices[i] = src->GetElement(startIndex + i);
+            }
+
+            dest->SetElement(args.threadId, self.Geom(context, vertices));
+        }
+
+        uint GetGroupSize(const Context& context) const
+        {
+            return GEOM_LISTS_PER_GROUP;
+        }
+
+        uint GetTaskCount(const Context& context) const
+        {
+            return context.NumVertices / std::to_underlying(GeomType);
+        }
+    };
+
+    struct FragmentContext
+    {
+        uvec2 DestDimensions{};
+        TileSize DestTileSize{};
     };
 
     template<typename T>

@@ -32,6 +32,7 @@ namespace Pierre
         // TEMPORARY
         unique_ptr<StructuredBuffer<TestVertexIn>> meshInputBuffer = nullptr;
         unique_ptr<StructuredBuffer<TestVertexOut>> vertexBuffer = nullptr;
+        unique_ptr<StructuredBuffer<TestGeomOut>> geometryBuffer = nullptr;
 
     public:
         Renderer(const RendererConfig& config);

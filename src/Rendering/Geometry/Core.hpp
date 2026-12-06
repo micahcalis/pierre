@@ -3,6 +3,7 @@
 #include <iostream>
 #include <cstdint>
 #include <array>
+#include <algorithm>
 #include "glm/glm.hpp"
 
 namespace Pierre
@@ -15,6 +16,9 @@ namespace Pierre
     using glm::uvec2;
     using glm::uvec3;
     using glm::uvec4;
+    using glm::ivec2;
+    using glm::ivec3;
+    using glm::ivec4;
 
     template<class... Args>
     inline static void GeometryError(std::format_string<Args...> fmt, Args&&... args)
