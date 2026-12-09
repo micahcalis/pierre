@@ -30,9 +30,9 @@ add_library(tigr STATIC
 target_compile_definitions(tigr PRIVATE TIGR_DO_NOT_PRESERVE_WINDOW_POSITION)
 
 target_include_directories(tigr PUBLIC
-    "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/vendor/Tigr"
 )
+
 target_link_libraries(tigr PUBLIC opengl32 gdi32)
 
 file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
@@ -40,6 +40,11 @@ file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
 )
 
 add_executable(Pierre ${PROJECT_SOURCES})
+
+target_include_directories(Pierre PRIVATE
+  "${CMAKE_SOURCE_DIR}/src"
+  "${CMAKE_SOURCE_DIR}/vendor"
+)
 
 if(LTO_SUPPORTED AND CMAKE_BUILD_TYPE STREQUAL "Release")
     set_property(TARGET Pierre PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
