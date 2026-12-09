@@ -1,25 +1,19 @@
 #pragma once
 
 #include "Core.hpp"
-#include "RenderModules.hpp"
+#include "GeometryTypes.hpp"
 
 namespace Pierre
 {
-    enum class FrustumPlane : uint
-    {
-        Left = 0,
-        Right = 1,
-        Bottom = 2,
-        Top = 3,
-        Near = 4,
-        Far = 5
-    };
-
-    static const uint NUM_FRUSTUM_PLANES = 6;
-
     class GeometryFunctions
     {
     public:
+        template<GeometryType T>
+        static uint GetGeometryCount(const uint numVertices)
+        {
+            return numVertices / std::to_underlying(T);
+        }
+
         template<GeometryType T>
         static ScreenAABB ComputeAABB(const array<vec4, std::to_underlying(T)> positions,
             const uvec2 screenRes)
@@ -41,7 +35,7 @@ namespace Pierre
                 }
             }
 
-            if (AnyVerticesOutsideFrustum<T>(outsideCounts))
+            if (AnyOutsideFrustum<T>(outsideCounts))
             {
                 return {};
             }
@@ -63,7 +57,7 @@ namespace Pierre
             const vec2& resHalf);
 
         template<GeometryType T>
-        static bool AnyVerticesOutsideFrustum(const array<uint, NUM_FRUSTUM_PLANES>& outsideCounts)
+        static bool AnyOutsideFrustum(const array<uint, NUM_FRUSTUM_PLANES>& outsideCounts)
         {
             return std::ranges::any_of(outsideCounts, [](uint count) { return count == std::to_underlying(T); });
         }

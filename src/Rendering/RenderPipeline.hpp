@@ -17,7 +17,6 @@ namespace Pierre
     struct TestVertexOut
     {
         vec4 PositionCS{};
-        uvec2 PixelPos{};
     };
 
     struct TestGeomOut
@@ -90,13 +89,13 @@ namespace Pierre
         }
     };
 
-    PIERRE_FRAG_TRAITS(TestFragTraits, TestFragModule, Color, TestVertexOut, RenderContext)
+    PIERRE_FRAG_TRAITS(TestFragTraits, TestFragModule, Color, TestVertexOut, TestGeomOut, RenderContext)
 
-    class TestFragModule : public FragmentModule<TestFragTraits>
+    class TestFragModule : public FragmentModule<GeometryType::Triangle, TestFragTraits>
     {
     public:
-        Pixel Frag(const Context& context,
-            const VertexOut& vertexOut) const
+        FragmentOut Frag(const Context& context,
+            const FragmentIn& vertexOut) const
         {
             float u = static_cast<float>(vertexOut.PixelPos.x) / static_cast<float>(context.DestDimensions.x);
             float v = 1.0f - static_cast<float>(vertexOut.PixelPos.y) / static_cast<float>(context.DestDimensions.y);
@@ -105,9 +104,14 @@ namespace Pierre
             return Color::FromNormalizedFloatingPoint({u, v, b, 0});
         }
 
-        FrameBuffer<Pixel>* GetDestination(const Context& context) const
+        FrameBuffer<FragmentOut>* GetDestination(const Context& context) const
         {
             return context.ScreenBuffer;
+        }
+
+        StructuredBuffer<GeometryOut>* GetGeometryBuffer(const Context& context) const
+        {
+            return context.GeometryBuffer;
         }
     };
 

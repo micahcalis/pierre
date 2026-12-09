@@ -209,7 +209,7 @@ namespace Pierre
             return numTilesX * numTilesY * tileSizeSquare;
         }
 
-        inline static void GroupLoopStartEnd(const uint width,
+        inline static void TileLoopStartEnd(const uint width,
             const uint height,
             const TileSize tileSize,
             const uint threadId,

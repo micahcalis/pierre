@@ -19,6 +19,7 @@ namespace Pierre
     using glm::ivec2;
     using glm::ivec3;
     using glm::ivec4;
+    using std::function;
 
     template<class... Args>
     inline static void GeometryError(std::format_string<Args...> fmt, Args&&... args)

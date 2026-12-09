@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core.hpp"
+#include "GeometryFunctions.hpp"
 #include "MultiThreading/Dispatch.hpp"
 #include "../FrameBuffer.hpp"
 #include "../StructuredBuffer.hpp"
@@ -111,23 +112,6 @@ namespace Pierre
         }
     };
 
-    struct ScreenAABB
-    {
-        ivec2 Min{1, 1};
-        ivec2 Max{0, 0};
-
-        constexpr bool IsValid() const
-        {
-            return Min.x <= Max.x && Min.y <= Max.y;
-        }
-    };
-
-    enum class GeometryType : uint
-    {
-        Triangle = 3,
-        Bezier = 4
-    };
-
     template<typename T, GeometryType GeomType>
     concept GeometryModuleTraits = RenderModuleTraits<T>
         && requires(typename T::GeometryIn gi, typename T::GeometryOut go) {
@@ -193,7 +177,7 @@ namespace Pierre
 
         uint GetTaskCount(const Context& context) const
         {
-            return context.NumVertices / std::to_underlying(GeomType);
+            return GeometryFunctions::GetGeometryCount<GeomType>(context.NumVertices);
         }
     };
 
@@ -203,53 +187,71 @@ namespace Pierre
         TileSize DestTileSize{};
     };
 
-    template<typename T>
+    template<typename T, GeometryType GeomType>
     concept FragmentModuleTraits = RenderModuleTraits<T>
-        && requires(typename T::VertexOut v) {
-               typename T::Pixel;
-               v.PixelPos;
-               requires std::same_as<decltype(v.PixelPos), uvec2>;
+        && requires(typename T::FragmentIn fi,
+            typename T::FragmentOut fo,
+            typename T::GeometryOut go) {
+               fi.In;
+               fi.PixelPos;
+               requires std::same_as<decltype(fi.PixelPos), uvec2>;
+               fi.PrimID;
+               requires std::same_as<decltype(fi.PrimID), uint>;
+               go.Vertices;
+               requires std::same_as<decltype(go.Vertices), array<decltype(fi.In), std::to_underlying(GeomType)>>;
+               go.AABB;
+               requires std::same_as<decltype(go.AABB), ScreenAABB>;
                requires std::derived_from<typename T::Context, FragmentContext>;
+               requires std::derived_from<typename T::Context, VertexContext>;
            };
 
-#define PIERRE_FRAG_TRAITS(TraitsName, ModuleClass, PixelType, VertexOutType, ContextType) \
-    class ModuleClass;                                                                     \
-    struct TraitsName                                                                      \
-    {                                                                                      \
-        using Derived = ModuleClass;                                                       \
-        using Pixel = PixelType;                                                           \
-        using VertexOut = VertexOutType;                                                   \
-        using Context = ContextType;                                                       \
+#define PIERRE_FRAG_TRAITS(TraitsName, ModuleClass, FragmentOutType, FragmentInType, GeometryOutType, ContextType) \
+    class ModuleClass;                                                                                             \
+    struct ModuleClass##Input                                                                                      \
+    {                                                                                                              \
+        FragmentInType In{};                                                                                       \
+        uvec2 PixelPos{};                                                                                          \
+        uint PrimID{};                                                                                             \
+    };                                                                                                             \
+    struct TraitsName                                                                                              \
+    {                                                                                                              \
+        using Derived = ModuleClass;                                                                               \
+        using FragmentOut = FragmentOutType;                                                                       \
+        using FragmentIn = ModuleClass##Input;                                                                     \
+        using GeometryOut = GeometryOutType;                                                                       \
+        using Context = ContextType;                                                                               \
     };
 
     static const uint FRAG_TILES_PER_GROUP = 4;
 
-    template<FragmentModuleTraits Traits>
+    template<GeometryType GeomType, FragmentModuleTraits<GeomType> Traits>
     class FragmentModule : public RenderStageModule<Traits>
     {
     public:
-        using VertexOut = typename Traits::VertexOut;
-        using Pixel = typename Traits::Pixel;
+        using FragmentIn = typename Traits::FragmentIn;
+        using FragmentOut = typename Traits::FragmentOut;
+        using GeometryOut = typename Traits::GeometryOut;
         using Context = typename RenderStageModule<Traits>::Context;
         using Derived = typename RenderStageModule<Traits>::Derived;
 
-        Pixel Frag(const Context& context,
-            const VertexOut& vertexOut) const;
+        FragmentOut Frag(const Context& context,
+            const FragmentIn& vertexOut) const;
 
-        FrameBuffer<Pixel>* GetDestination(const Context& context) const;
+        FrameBuffer<FragmentOut>* GetDestination(const Context& context) const;
+        StructuredBuffer<GeometryOut>* GetGeometryBuffer(const Context& context) const;
 
         void Main(const DispatchArgs& args,
             const Context& context) const
         {
             const auto& self = static_cast<const Derived&>(*this);
-            FrameBuffer<Pixel>* dest = self.GetDestination(context);
+            FrameBuffer<FragmentOut>* dest = self.GetDestination(context);
 
             uint startX;
             uint startY;
             uint endX;
             uint endY;
 
-            FrameBuffer<Pixel>::GroupLoopStartEnd(context.DestDimensions.x,
+            FrameBuffer<FragmentOut>::TileLoopStartEnd(context.DestDimensions.x,
                 context.DestDimensions.y,
                 context.DestTileSize,
                 args.threadId,
@@ -258,15 +260,41 @@ namespace Pierre
                 endX,
                 endY);
 
-            for (uint y = startY; y < endY; ++y)
+            ScreenAABB tileAABB{ivec2(static_cast<int>(startX), static_cast<int>(startY)),
+                ivec2(static_cast<int>(endX) - 1, static_cast<int>(endY) - 1)};
+
+            const uint geometryCount = GeometryFunctions::GetGeometryCount<GeomType>(context.NumVertices);
+            StructuredBuffer<GeometryOut>* geometryBuffer = self.GetGeometryBuffer(context);
+
+            auto frag = [self, context, dest](uint x, uint y) -> void {
+                // TEMPORARY: SHOULD GET FROM INPUT BUFFER
+                FragmentIn input{};
+                input.PixelPos = glm::uvec2(x, y);
+                dest->SetPixel(x, y, self.Frag(context, input));
+            };
+
+            for (uint i = 0; i < geometryCount; i++)
             {
-                for (uint x = startX; x < endX; ++x)
-                {
-                    // TEMPORARY: SHOULD GET FROM INPUT BUFFER
-                    VertexOut vertexOut{};
-                    vertexOut.PixelPos = glm::uvec2(x, y);
-                    dest->SetPixel(x, y, self.Frag(context, vertexOut));
-                }
+                const GeometryOut& current = geometryBuffer->GetElement(i);
+
+                if (!current.AABB.IsValid() || !ScreenAABB::Intersect(tileAABB, current.AABB))
+                    continue;
+
+                const ivec2 loopMin = glm::max(tileAABB.Min, current.AABB.Min);
+
+                const ivec2 loopMax = glm::min(ivec2(static_cast<int>(endX), static_cast<int>(endY)),
+                    current.AABB.Max + ivec2(1));
+
+                const array<vec4, 3> clipPositions{
+                    current.Vertices[0].PositionCS,
+                    current.Vertices[1].PositionCS,
+                    current.Vertices[2].PositionCS};
+
+                TriangleRasterizeHandle handle(clipPositions,
+                    context.DestDimensions);
+
+                handle.RasterizationLoop({loopMin, loopMax},
+                    frag);
             }
         }
 
@@ -277,7 +305,7 @@ namespace Pierre
 
         uint GetTaskCount(const Context& context) const
         {
-            return FrameBuffer<Pixel>::GetTaskCount(context.DestDimensions.x,
+            return FrameBuffer<FragmentOut>::GetTaskCount(context.DestDimensions.x,
                 context.DestDimensions.y,
                 context.DestTileSize);
         }
