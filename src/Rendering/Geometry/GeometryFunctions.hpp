@@ -50,11 +50,7 @@ namespace Pierre
         }
 
     private:
-        static bool VertexOutsideCount(const vec4& pos,
-            array<uint, NUM_FRUSTUM_PLANES>& outsideCounts,
-            vec2& min,
-            vec2& max,
-            const vec2& resHalf);
+        static bool VertexOutsideCount(const vec4& pos, array<uint, NUM_FRUSTUM_PLANES>& outsideCounts, vec2& min, vec2& max, const vec2& resHalf);
 
         template<GeometryType T>
         static bool AnyOutsideFrustum(const array<uint, NUM_FRUSTUM_PLANES>& outsideCounts)

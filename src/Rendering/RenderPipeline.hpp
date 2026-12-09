@@ -12,11 +12,13 @@ namespace Pierre
     struct TestVertexIn
     {
         vec3 PositionOS{};
+        vec3 Color{};
     };
 
     struct TestVertexOut
     {
         vec4 PositionCS{};
+        vec3 Color{};
     };
 
     struct TestGeomOut
@@ -43,7 +45,11 @@ namespace Pierre
         VertexOut Vert(const Context& context,
             const VertexIn& vertexIn) const
         {
-            return {vec4(vertexIn.PositionOS, 1.0f)};
+            VertexOut out;
+            out.PositionCS = vec4(vertexIn.PositionOS, 1.0f);
+            out.Color = vertexIn.Color;
+
+            return out;
         }
 
         StructuredBuffer<VertexIn>* GetInputBuffer(const Context& context) const
@@ -89,19 +95,40 @@ namespace Pierre
         }
     };
 
+    inline float LinearToSRGB(float c)
+    {
+        c = glm::clamp(c, 0.0f, 1.0f);
+        return (c <= 0.0031308f)
+            ? (12.92f * c)
+            : (1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f);
+    }
+
+    inline vec3 LinearToSRGB(const vec3& linearColor)
+    {
+        return vec3(
+            LinearToSRGB(linearColor.r),
+            LinearToSRGB(linearColor.g),
+            LinearToSRGB(linearColor.b));
+    }
+
     PIERRE_FRAG_TRAITS(TestFragTraits, TestFragModule, Color, TestVertexOut, TestGeomOut, RenderContext)
 
     class TestFragModule : public FragmentModule<GeometryType::Triangle, TestFragTraits>
     {
     public:
         FragmentOut Frag(const Context& context,
-            const FragmentIn& vertexOut) const
+            const FragmentIn& fragmentIn) const
         {
-            float u = static_cast<float>(vertexOut.PixelPos.x) / static_cast<float>(context.DestDimensions.x);
-            float v = 1.0f - static_cast<float>(vertexOut.PixelPos.y) / static_cast<float>(context.DestDimensions.y);
-            float b = std::sin(context.Time) * 0.5f + 0.5f;
+            // float u = static_cast<float>(vertexOut.PixelPos.x) / static_cast<float>(context.DestDimensions.x);
+            // float v = 1.0f - static_cast<float>(vertexOut.PixelPos.y) / static_cast<float>(context.DestDimensions.y);
+            // float b = std::sin(context.Time) * 0.5f + 0.5f;
 
-            return Color::FromNormalizedFloatingPoint({u, v, b, 0});
+            // return Color::FromNormalizedFloatingPoint({u, v, b, 0});
+            //
+            //
+            vec3 col = LinearToSRGB(fragmentIn.In.Color);
+
+            return Color::FromNormalizedFloatingPoint({col.r, col.g, col.b, 0.0f});
         }
 
         FrameBuffer<FragmentOut>* GetDestination(const Context& context) const

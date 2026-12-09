@@ -233,6 +233,7 @@ namespace Pierre
         using GeometryOut = typename Traits::GeometryOut;
         using Context = typename RenderStageModule<Traits>::Context;
         using Derived = typename RenderStageModule<Traits>::Derived;
+        using VertexOut = decltype(std::declval<FragmentIn>().In);
 
         FragmentOut Frag(const Context& context,
             const FragmentIn& vertexOut) const;
@@ -266,13 +267,6 @@ namespace Pierre
             const uint geometryCount = GeometryFunctions::GetGeometryCount<GeomType>(context.NumVertices);
             StructuredBuffer<GeometryOut>* geometryBuffer = self.GetGeometryBuffer(context);
 
-            auto frag = [self, context, dest](uint x, uint y) -> void {
-                // TEMPORARY: SHOULD GET FROM INPUT BUFFER
-                FragmentIn input{};
-                input.PixelPos = glm::uvec2(x, y);
-                dest->SetPixel(x, y, self.Frag(context, input));
-            };
-
             for (uint i = 0; i < geometryCount; i++)
             {
                 const GeometryOut& current = geometryBuffer->GetElement(i);
@@ -280,17 +274,20 @@ namespace Pierre
                 if (!current.AABB.IsValid() || !ScreenAABB::Intersect(tileAABB, current.AABB))
                     continue;
 
+                auto frag = [&](uint x, uint y, const VertexOut& interpolatedInput) -> void {
+                    FragmentIn input{};
+                    input.In = interpolatedInput;
+                    input.PixelPos = glm::uvec2(x, y);
+                    input.PrimID = i;
+                    dest->SetPixel(x, y, self.Frag(context, input));
+                };
+
                 const ivec2 loopMin = glm::max(tileAABB.Min, current.AABB.Min);
 
                 const ivec2 loopMax = glm::min(ivec2(static_cast<int>(endX), static_cast<int>(endY)),
                     current.AABB.Max + ivec2(1));
 
-                const array<vec4, 3> clipPositions{
-                    current.Vertices[0].PositionCS,
-                    current.Vertices[1].PositionCS,
-                    current.Vertices[2].PositionCS};
-
-                TriangleRasterizeHandle handle(clipPositions,
+                TriangleRasterizeHandle handle(current.Vertices,
                     context.DestDimensions);
 
                 handle.RasterizationLoop({loopMin, loopMax},
