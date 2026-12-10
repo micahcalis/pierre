@@ -67,9 +67,9 @@ namespace Pierre
             config.ScreenClearColor);
 
         vector<TestVertexIn> vertices = {
-            {vec3(0.0f, 0.5f, 0.0f), vec3(1.0f, 0.0f, 0.0f)},
-            {vec3(0.5f, -0.5f, 0.0f), vec3(0.0f, 1.0f, 0.0f)},
-            {vec3(-0.5f, -0.5f, 0.0f), vec3(0.0f, 0.0f, 1.0f)}};
+            {vec3(0.0f, 0.5f, 2.0f), vec3(1.0f, 0.0f, 0.0f)},
+            {vec3(0.5f, -0.5f, 2.0f), vec3(0.0f, 1.0f, 0.0f)},
+            {vec3(-0.5f, -0.5f, 2.0f), vec3(0.0f, 0.0f, 1.0f)}};
 
         meshInputBuffer = std::make_unique<StructuredBuffer<TestVertexIn>>(vertices.data(),
             (uint)vertices.size(),
@@ -108,6 +108,10 @@ namespace Pierre
         static const auto startTime = std::chrono::steady_clock::now();
         const auto now = std::chrono::steady_clock::now();
         context.Time = Seconds(now - startTime).count();
+
+        context.Camera = Camera(context.DestDimensions,
+            vec3(0),
+            vec3(0, -0.4f, 1));
 
         return context;
     }

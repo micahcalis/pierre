@@ -2,6 +2,7 @@
 
 #include "../RenderModules.hpp"
 #include "Math.hpp"
+#include "../../Camera.hpp"
 
 namespace Pierre
 {
@@ -31,6 +32,7 @@ namespace Pierre
         StructuredBuffer<TestVertexOut>* VertexBuffer = nullptr;
         StructuredBuffer<TestGeomOut>* GeometryBuffer = nullptr;
         float Time{};
+        Camera Camera{};
     };
 
     PIERRE_VERT_TRAITS(TestVertTraits, TestVertModule, TestVertexOut, TestVertexIn, RenderContext)
@@ -44,7 +46,8 @@ namespace Pierre
             const VertexIn& vertexIn) const
         {
             VertexOut out;
-            out.PositionCS = vec4(vertexIn.PositionOS, 1.0f);
+
+            out.PositionCS = context.Camera.GetViewProjMat() * vec4(vertexIn.PositionOS, 1.0f);
             out.Color = vertexIn.Color;
 
             return out;

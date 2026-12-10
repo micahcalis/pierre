@@ -127,7 +127,7 @@ namespace Pierre
                 && w.z >= 0.0f;
         }
 
-        inline vec3 GetBarycentricCoord(const vec3 w)
+        inline vec3 GetBarycentricCoord(const vec3 w) const
         {
             return glm::max(w - bias, vec3(0.0f)) * invAreaSquared;
         }

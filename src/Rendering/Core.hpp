@@ -9,6 +9,7 @@
 #include <vector>
 #include <chrono>
 #include <unordered_map>
+#include "glm/glm.hpp"
 
 namespace Pierre
 {
@@ -24,6 +25,9 @@ namespace Pierre
     using Seconds = std::chrono::duration<float>;
     using Time = std::chrono::time_point<std::chrono::high_resolution_clock>;
     using std::unordered_map;
+    using glm::vec3;
+    using glm::mat4x4;
+    using glm::uvec2;
 
     template<class... Args>
     inline static void RenderingError(std::format_string<Args...> fmt, Args&&... args)
