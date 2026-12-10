@@ -21,5 +21,13 @@ namespace Pierre
                 (func(std::integral_constant<size_t, Is>{}), ...);
             }(std::make_index_sequence<MemberCount>{});
         }
+
+        template<size_t Index, typename Self>
+            requires std::same_as<std::remove_cvref_t<Self>, T>
+        static constexpr decltype(auto) GetMemberByIndex(Self&& obj,
+            std::integral_constant<size_t, Index>) noexcept
+        {
+            return boost::pfr::get<Index>(std::forward<Self>(obj));
+        }
     };
 } // namespace Pierre

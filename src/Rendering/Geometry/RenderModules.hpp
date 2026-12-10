@@ -5,6 +5,7 @@
 #include "MultiThreading/Dispatch.hpp"
 #include "../FrameBuffer.hpp"
 #include "../StructuredBuffer.hpp"
+#include "Rasterizer.hpp"
 
 namespace Pierre
 {
@@ -219,6 +220,7 @@ namespace Pierre
         using FragmentOut = FragmentOutType;                                                                       \
         using FragmentIn = ModuleClass##Input;                                                                     \
         using GeometryOut = GeometryOutType;                                                                       \
+        using VertexOut = FragmentInType;                                                                          \
         using Context = ContextType;                                                                               \
     };
 
@@ -233,10 +235,10 @@ namespace Pierre
         using GeometryOut = typename Traits::GeometryOut;
         using Context = typename RenderStageModule<Traits>::Context;
         using Derived = typename RenderStageModule<Traits>::Derived;
-        using VertexOut = decltype(std::declval<FragmentIn>().In);
+        using VertexOut = typename Traits::VertexOut;
 
         FragmentOut Frag(const Context& context,
-            const FragmentIn& vertexOut) const;
+            const FragmentIn& fragmentIn) const;
 
         FrameBuffer<FragmentOut>* GetDestination(const Context& context) const;
         StructuredBuffer<GeometryOut>* GetGeometryBuffer(const Context& context) const;
@@ -287,10 +289,10 @@ namespace Pierre
                 const ivec2 loopMax = glm::min(ivec2(static_cast<int>(endX), static_cast<int>(endY)),
                     current.AABB.Max + ivec2(1));
 
-                TriangleRasterizeHandle handle(current.Vertices,
+                Rasterizer<GeomType, VertexOut> rasterizer(current.Vertices,
                     context.DestDimensions);
 
-                handle.RasterizationLoop({loopMin, loopMax},
+                rasterizer.Execute({loopMin, loopMax},
                     frag);
             }
         }

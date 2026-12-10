@@ -19,6 +19,9 @@ namespace Pierre
     using glm::ivec2;
     using glm::ivec3;
     using glm::ivec4;
+    using glm::mat2x2;
+    using glm::mat3x3;
+    using glm::mat4x4;
     using std::function;
 
     template<class... Args>
