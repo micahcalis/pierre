@@ -15,6 +15,7 @@ namespace Pierre
         mat4x4 projectionMat{};
         mat4x4 viewMat{};
         mat4x4 viewProjMat{};
+        mat4x4 projectionMat2D{};
 
     public:
         Camera() = default;
@@ -29,5 +30,6 @@ namespace Pierre
         [[nodiscard]] mat4x4 GetProjectionMat() const { return projectionMat; }
         [[nodiscard]] mat4x4 GetViewMat() const { return viewMat; }
         [[nodiscard]] mat4x4 GetViewProjMat() const { return viewProjMat; }
+        [[nodiscard]] mat4x4 Get2DProjectionMat() const { return projectionMat2D; }
     };
 } // namespace Pierre

@@ -28,6 +28,7 @@ namespace Pierre
     using glm::vec3;
     using glm::mat4x4;
     using glm::uvec2;
+    using glm::vec2;
 
     template<class... Args>
     inline static void RenderingError(std::format_string<Args...> fmt, Args&&... args)

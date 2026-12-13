@@ -2,6 +2,8 @@
 
 #include "../RenderModules.hpp"
 #include "Math.hpp"
+#include "../Core.hpp"
+#include "../../Camera.hpp"
 
 namespace Pierre
 {
@@ -14,6 +16,7 @@ namespace Pierre
     struct TestVertexOut
     {
         vec4 PositionCS{};
+        float RadiusCS{};
         vec3 Color{};
     };
 
@@ -31,17 +34,26 @@ namespace Pierre
         StructuredBuffer<TestVertexOut>* VertexBuffer = nullptr;
         StructuredBuffer<TestGeomOut>* GeometryBuffer = nullptr;
         float Time{};
+        Camera Camera{};
     };
 
     PIERRE_VERT_TRAITS(TestVertTraits, TestVertModule, TestVertexOut, TestVertexIn, RenderContext)
 
     class TestVertModule : public VertexModule<TestVertTraits>
     {
+    public:
         VertexOut Vert(const Context& context,
             const VertexIn& vertexIn) const
         {
             VertexOut out;
-            out.PositionCS = vec4(vertexIn.PositionOS, 1.0f);
+
+            vec2 hash = vec2(std::sin((std::sin(vertexIn.PositionOS.x * 23820.0f) + context.Time * std::sin(vertexIn.PositionOS.z * 3457.90f))),
+                std::sin((std::sin(vertexIn.PositionOS.y * 384.0f) + context.Time * std::sin(vertexIn.PositionOS.z * 934.0f))));
+
+            out.PositionCS = context.Camera.Get2DProjectionMat()
+                * vec4(vertexIn.PositionOS.x + hash.x, vertexIn.PositionOS.y + hash.y, 0.0f, 1.0f);
+
+            out.RadiusCS = vertexIn.PositionOS.z * std::abs(context.Camera.Get2DProjectionMat()[1][1]);
             out.Color = vertexIn.Color;
 
             return out;
@@ -66,14 +78,14 @@ namespace Pierre
         GeometryOut Geom(const Context& context,
             const GeomVertices& vertices) const
         {
-            array<vec4, std::to_underlying(GeometryType::Bezier)> positions;
-            for (uint i = 0; i < positions.size(); i++)
-            {
-                positions[i] = vertices[i].PositionCS;
-            }
+            GeometryOut out{};
 
-            GeometryOut out;
-            out.AABB = GeometryFunctions::ComputeAABB<GeometryType::Bezier>(std::move(positions),
+            out.AABB = GeometryFunctions::ComputeAABBFromCircles<GeometryType::Bezier>(
+                {vec2(vertices[0].PositionCS.x, vertices[0].PositionCS.y),
+                    vec2(vertices[1].PositionCS.x, vertices[1].PositionCS.y),
+                    vec2(vertices[2].PositionCS.x, vertices[2].PositionCS.y),
+                    vec2(vertices[3].PositionCS.x, vertices[3].PositionCS.y)},
+                {vertices[0].RadiusCS, vertices[1].RadiusCS, vertices[2].RadiusCS, vertices[3].RadiusCS},
                 context.DestDimensions);
 
             out.Vertices = vertices;

@@ -7,7 +7,7 @@ namespace Pierre
     enum class GeometryType : uint
     {
         Triangle = 3,
-        Bezier = 16
+        Bezier = 4
     };
 
     struct ScreenAABB
@@ -27,6 +27,11 @@ namespace Pierre
                 && a.Max.x >= b.Min.x
                 && a.Min.y <= b.Max.y
                 && a.Max.y >= b.Min.y;
+        }
+
+        static constexpr ivec2 GetCenter(ScreenAABB a)
+        {
+            return ivec2((a.Min + a.Max) / 2);
         }
     };
 

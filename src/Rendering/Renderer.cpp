@@ -66,11 +66,28 @@ namespace Pierre
             config.Height,
             config.ScreenClearColor);
 
-        vector<TestVertexIn> vertices = {
-            {vec3(0.0f, 0.5f, 2.0f), vec3(1.0f, 0.0f, 0.0f)},
-            {vec3(0.5f, -0.5f, 2.0f), vec3(0.0f, 1.0f, 0.0f)},
-            {vec3(-0.5f, -0.5f, 2.0f), vec3(0.0f, 0.0f, 1.0f)}};
+        const float w = static_cast<float>(config.Width);
+        const float h = static_cast<float>(config.Height);
 
+        vector<TestVertexIn> vertices = {
+            // 1. Sweeping S-curve
+            {vec3(-0.75f, -0.55f, 0.012f), vec3(0.05f, 0.85f, 1.00f)},
+            {vec3(-0.40f, 0.85f, 0.060f), vec3(0.45f, 0.25f, 1.00f)},
+            {vec3(0.40f, -0.85f, 0.060f), vec3(1.00f, 0.20f, 0.65f)},
+            {vec3(0.75f, 0.55f, 0.012f), vec3(1.00f, 0.85f, 0.20f)},
+
+            // 2. Self-crossing loop
+            {vec3(-0.50f, 0.30f, 0.015f), vec3(0.10f, 1.00f, 0.55f)},
+            {vec3(0.70f, 0.75f, 0.038f), vec3(0.20f, 0.90f, 0.95f)},
+            {vec3(-0.70f, 0.75f, 0.038f), vec3(0.95f, 0.95f, 0.30f)},
+            {vec3(0.50f, 0.30f, 0.015f), vec3(1.00f, 0.35f, 0.25f)},
+
+            // 3. Collinear horizontal bar
+            {vec3(-0.60f, -0.80f, 0.008f), vec3(1.00f, 1.00f, 1.00f)},
+            {vec3(-0.20f, -0.80f, 0.026f), vec3(0.65f, 0.85f, 1.00f)},
+            {vec3(0.20f, -0.80f, 0.026f), vec3(0.35f, 0.65f, 1.00f)},
+            {vec3(0.60f, -0.80f, 0.008f), vec3(0.15f, 0.45f, 1.00f)},
+        };
         meshInputBuffer = std::make_unique<StructuredBuffer<TestVertexIn>>(vertices.data(),
             (uint)vertices.size(),
             TestVertexIn());
@@ -78,7 +95,7 @@ namespace Pierre
         vertexBuffer = std::make_unique<StructuredBuffer<TestVertexOut>>((uint)vertices.size(),
             TestVertexOut());
 
-        uint geomCount = (uint)vertices.size() / std::to_underlying(GeometryType::Triangle);
+        uint geomCount = (uint)vertices.size() / std::to_underlying(GeometryType::Bezier);
         geometryBuffer = std::make_unique<StructuredBuffer<TestGeomOut>>(geomCount,
             TestGeomOut());
     }

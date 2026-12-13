@@ -31,5 +31,14 @@ namespace Pierre
             up);
 
         viewProjMat = projectionMat * viewMat;
+
+        vec2 screenResFlt = static_cast<vec2>(screenRes);
+
+        projectionMat2D = glm::ortho(-aspect,
+            aspect,
+            -1.0f,
+            1.0f,
+            -1.0f,
+            1.0f);
     }
 } // namespace Pierre

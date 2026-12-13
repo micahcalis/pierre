@@ -3,7 +3,7 @@
 #include "Core.hpp"
 #include "MultiThreading/ThreadPool.hpp"
 #include "MultiThreading/Dispatch.hpp"
-#include "Geometry/Modules/TriangleModules.hpp"
+#include "Geometry/Modules/BezierModules.hpp"
 
 namespace Pierre
 {

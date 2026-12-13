@@ -166,25 +166,345 @@ namespace Pierre
         }
     };
 
-    template<InterpolatableVertex VertexOut>
+    template<typename T>
+    concept BezierVertex = InterpolatableVertex<T> && requires(T v) {
+        requires std::same_as<decltype(v.RadiusCS), float>;
+    };
+
+    template<BezierVertex VertexOut>
     class BezierRasterizeHandle
     {
         constexpr static uint V_COUNT = std::to_underlying(GeometryType::Bezier);
-        constexpr static uint NEWTON_RAPHSON_ITER = 6;
-        constexpr static float NEWTON_RAPHSON_ERROR_EPS = 1e-3f;
-        constexpr static float NEWTON_RAPHSON_STEP_EPS = 1e-4f;
+        constexpr static uint NEWTON_RAPHSON_TILE_ITER = 5;
+        constexpr static uint NEWTON_RAPHSON_PIXEL_ITER = 4;
+        constexpr static float NEWTON_RAPHSON_STEP_EPS = 1e-3f;
+        constexpr static uint MSAA_SEED_RES = 4;
+
+        static constexpr array<vec2, 8> MSAA_OFFSETS = {
+            vec2(0.5625f, 0.3125f),
+            vec2(0.4375f, 0.6875f),
+            vec2(0.8125f, 0.5625f),
+            vec2(0.3125f, 0.1875f),
+            vec2(0.1875f, 0.8125f),
+            vec2(0.0625f, 0.4375f),
+            vec2(0.6875f, 0.9375f),
+            vec2(0.9375f, 0.0625f)};
 
     public:
         using VertexArray = array<VertexOut, V_COUNT>;
 
     private:
         VertexArray vertices{};
+        array<vec2, V_COUNT> screenPos{};
+        array<vec2, V_COUNT> posCoeff{};
+        array<float, V_COUNT> radCoeff{};
+        float invc1Dot = 0.0f;
+        bool isLinear = false;
+        bool valid = false;
+        mutable vec3 debug;
+
+        struct TileSample
+        {
+            vec2 screenPos{};
+            float bestT{};
+        };
+
+    public:
+        BezierRasterizeHandle(const VertexArray& inVertices, const uvec2 screenRes, const bool inDoubleSided = true)
+            : vertices(inVertices)
+        {
+            const vec2 halfRes = 0.5f * static_cast<vec2>(screenRes);
+            array<float, V_COUNT> r{};
+
+            for (uint i = 0; i < V_COUNT; i++)
+            {
+                const vec4& cs = vertices[i].PositionCS;
+
+                screenPos[i] = vec2(
+                    (cs.x + 1.0f) * halfRes.x,
+                    (1.0f - cs.y) * halfRes.y);
+
+                r[i] = std::max(vertices[i].RadiusCS * halfRes.y, 0.0f);
+            }
+
+            if (r[0] <= 0.0f && r[1] <= 0.0f && r[2] <= 0.0f && r[3] <= 0.0f) // invalid radii
+                return;
+
+            CalculatePolyCoefficients(r);
+
+            if (glm::dot(posCoeff[3], posCoeff[3]) < 1e-6f && glm::dot(posCoeff[2], posCoeff[2]) < 1e-6f)
+            {
+                const float c1Dot = glm::dot(posCoeff[1], posCoeff[1]);
+                if (c1Dot < 1e-6f)
+                    return;
+
+                invc1Dot = 1.0f / c1Dot;
+                isLinear = true;
+            }
+
+            valid = true;
+        }
+
+        void CalculatePolyCoefficients(const array<float, V_COUNT>& r)
+        {
+            radCoeff[0] = r[0];
+            radCoeff[1] = 3.0f * (r[1] - r[0]);
+            radCoeff[2] = 3.0f * (r[2] - 2.0f * r[1] + r[0]);
+            radCoeff[3] = r[3] - 3.0f * r[2] + 3.0f * r[1] - r[0];
+
+            const array<vec2, V_COUNT>& p = screenPos;
+
+            posCoeff[0] = p[0];
+            posCoeff[1] = 3.0f * (p[1] - p[0]);
+            posCoeff[2] = 3.0f * (p[2] - 2.0f * p[1] + p[0]);
+            posCoeff[3] = p[3] - 3.0f * p[2] + 3.0f * p[1] - p[0];
+        }
+
+        template<typename PixelFunc>
+        void RasterizationLoop(const ScreenAABB tile,
+            PixelFunc&& pixel) const
+        {
+            if (!valid)
+                return;
+
+            const vec2 tileMin = static_cast<vec2>(tile.Min);
+            const vec2 tileSize = static_cast<vec2>(tile.Max - tile.Min);
+
+            array<TileSample, 8> samples{};
+            for (uint i = 0; i < 8; i++)
+            {
+                const vec2 samplePos = tileMin + MSAA_OFFSETS[i] * tileSize;
+                samples[i].screenPos = samplePos;
+                samples[i].bestT = CalculateSeedPos<MSAA_SEED_RES>(samplePos);
+            }
+
+            for (int y = tile.Min.y; y < tile.Max.y; y++)
+            {
+                for (int x = tile.Min.x; x < tile.Max.x; x++)
+                {
+                    const vec2 pixelCenter = vec2(x, y) + 0.5f;
+                    const float startT = GetBestSampleT(pixelCenter, samples);
+                    float t = startT;
+                    float curveDistSq = FLT_MAX;
+                    float radius = 0.0f;
+
+                    if (InsideCurve(pixelCenter, startT, t, curveDistSq, radius))
+                    {
+                        // interpolate still
+                        pixel(static_cast<uint>(x), static_cast<uint>(y), InterpolateInput(t));
+                    }
+                }
+            }
+        }
+
+    private:
+        bool InsideCurve(const vec2 pixelCenter,
+            const float startT,
+            float& outT,
+            float& outDistSq,
+            float& outRadius) const
+        {
+            SolveNewtonRaphson<NEWTON_RAPHSON_PIXEL_ITER>(pixelCenter, startT, outT, outDistSq);
+            outRadius = EvalRadius(outT);
+            return outDistSq <= (outRadius * outRadius);
+        }
+
+        VertexOut InterpolateInput(const float t) const
+        {
+            using Reflection = StructReflection<VertexOut>;
+
+            const float s = 1.0f - t;
+            const float s2 = s * s;
+            const float t2 = t * t;
+            const array<float, V_COUNT> weights = {
+                s2 * s,
+                3.0f * s2 * t,
+                3.0f * s * t2,
+                t2 * t};
+
+            VertexOut input{};
+            for (uint i = 0; i < V_COUNT; i++)
+            {
+                input.PositionCS += vertices[i].PositionCS * weights[i];
+            }
+
+            Reflection::ForEachIndex([&](auto index) {
+                auto& outField = Reflection::GetMemberByIndex(input, index);
+                if (static_cast<const void*>(&outField) == static_cast<const void*>(&input.PositionCS))
+                    return;
+
+                using FieldType = std::remove_cvref_t<decltype(outField)>;
+
+                // if constexpr (requires { input.Color; } && std::same_as<FieldType, vec3>)
+                // {
+                //     if (static_cast<const void*>(&outField) == static_cast<const void*>(&input.Color))
+                //     {
+                //         // debug.x = (debug.x + 1) / static_cast<float>(NEWTON_RAPHSON_PIXEL_ITER + 1);
+                //         outField = debug;
+                //         return;
+                //     }
+                // }
+
+                if constexpr (!std::integral<FieldType>)
+                {
+                    FieldType val{};
+                    for (uint i = 0; i < V_COUNT; i++)
+                    {
+                        val += Reflection::GetMemberByIndex(vertices[i], index) * weights[i];
+                    }
+                    outField = val;
+                } else
+                {
+                    outField = Reflection::GetMemberByIndex(vertices[0], index);
+                }
+            });
+
+            return input;
+        }
+
+        template<uint RES>
+        float CalculateSeedPos(const vec2 samplePos) const
+        {
+            static_assert(RES >= 2, "RES must be at least 2");
+
+            if (isLinear)
+            {
+                const vec2 d = posCoeff[0] - samplePos;
+                return std::clamp(-glm::dot(d, posCoeff[1]) * invc1Dot, 0.0f, 1.0f);
+            }
+
+            static constexpr array<float, RES> INITIAL_SEEDS = []() consteval {
+                array<float, RES> seeds{};
+                constexpr float invSpan = 1.0f / static_cast<float>(RES - 1);
+                for (uint i = 0; i < RES; i++)
+                {
+                    seeds[i] = static_cast<float>(i) * invSpan;
+                }
+                return seeds;
+            }();
+
+            float bestT = 0.5f;
+            float bestDistSq = FLT_MAX;
+
+            for (const float seed : INITIAL_SEEDS)
+            {
+                float candidateT = seed;
+                float candidateDistSq = FLT_MAX;
+                SolveNewtonRaphson<NEWTON_RAPHSON_TILE_ITER>(samplePos, seed, candidateT, candidateDistSq);
+
+                if (candidateDistSq < bestDistSq)
+                {
+                    bestDistSq = candidateDistSq;
+                    bestT = candidateT;
+                }
+            }
+
+            return bestT;
+        }
+
+        inline static float GetBestSampleT(const vec2 pixelCenter,
+            const array<TileSample, 8>& samples)
+        {
+            float bestDistSq = FLT_MAX;
+            float startT = 0.5f;
+            for (uint i = 0; i < 8; i++)
+            {
+                const vec2 d = samples[i].screenPos - pixelCenter;
+                const float distSq = glm::dot(d, d);
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    startT = samples[i].bestT;
+                }
+            }
+
+            return startT;
+        }
+
+        template<uint ITER>
+        void SolveNewtonRaphson(const vec2 targetPos,
+            const float startT,
+            float& outT,
+            float& outDistSq) const
+        {
+            if (isLinear)
+            {
+                SolveLinear(targetPos, outT, outDistSq);
+                return;
+            }
+
+            float t = startT;
+            for (uint i = 0; i < ITER; i++)
+            {
+                debug.r = static_cast<float>(i + 1) / static_cast<float>(ITER + 1);
+
+                const vec2 bezierPos = EvalPoint(t);
+                const vec2 firstDeriv = (3.0f * posCoeff[3] * t + 2.0f * posCoeff[2]) * t + posCoeff[1];
+                const vec2 secondDeriv = 6.0f * posCoeff[3] * t + 2.0f * posCoeff[2];
+
+                const vec2 diff = bezierPos - targetPos;
+                const float grad = glm::dot(diff, firstDeriv);
+                const float gaussNewton = glm::dot(firstDeriv, firstDeriv);
+                const float hessian = gaussNewton + glm::dot(diff, secondDeriv);
+
+                const float denom = (hessian > 1e-5f) ? hessian : std::max(gaussNewton, 1e-6f);
+                const float step = grad / denom;
+
+                t = std::clamp(t - step, 0.0f, 1.0f);
+                if (std::abs(step) < NEWTON_RAPHSON_STEP_EPS)
+                    break;
+            }
+
+            const vec2 finalDiff = EvalPoint(t) - targetPos;
+            outT = t;
+            outDistSq = glm::dot(finalDiff, finalDiff);
+        }
+
+        inline void SolveLinear(const vec2 targetPos,
+            float& outT,
+            float& outDistSq) const
+        {
+            const vec2 distVec = posCoeff[0] - targetPos;
+            const float t = -glm::dot(distVec, posCoeff[1]) * invc1Dot;
+            const float tClamped = std::clamp(t, 0.0f, 1.0f);
+            const vec2 diff = posCoeff[1] * tClamped + distVec;
+            outT = tClamped;
+            outDistSq = glm::dot(diff, diff);
+        }
+
+        inline vec2 EvalPoint(const float t) const
+        {
+            return ((posCoeff[3] * t + posCoeff[2]) * t + posCoeff[1]) * t + posCoeff[0];
+        }
+
+        inline float EvalRadius(const float t) const
+        {
+            return ((radCoeff[3] * t + radCoeff[2]) * t + radCoeff[1]) * t + radCoeff[0];
+        }
+    };
+
+    template<InterpolatableVertex VertexOut>
+    class BezierRasterizeHandleDeprecated
+    {
+        constexpr static uint V_COUNT = std::to_underlying(GeometryType::Bezier);
+        constexpr static uint NEWTON_RAPHSON_TILE_ITER = 10;
+        constexpr static uint NEWTON_RAPHSON_PIXEL_ITER = 6;
+        constexpr static float NEWTON_RAPHSON_ERROR_EPS = 1e-2f;
+        constexpr static float NEWTON_RAPHSON_STEP_EPS = 1e-3f;
+
+    public:
+        using VertexArray = array<VertexOut, V_COUNT>;
+
+    private:
+        VertexArray vertices{};
+        array<array<float, 4>, 4> bernsteinCoeff{};
         vec2 halfRes{};
         bool doubleSided = true;
         bool valid = false;
+        mutable vec3 debug{};
 
     public:
-        BezierRasterizeHandle(const VertexArray& inVertices,
+        BezierRasterizeHandleDeprecated(const VertexArray& inVertices,
             const uvec2 screenRes,
             const bool inDoubleSided = true)
             : vertices(inVertices)
@@ -200,19 +520,69 @@ namespace Pierre
             valid = true;
         }
 
+        struct TileSample
+        {
+            vec2 screenPos{};
+            vec2 uv = vec2(0.5f, 0.5f);
+        };
+
         template<typename PixelFunc>
         void RasterizationLoop(const ScreenAABB tile,
             PixelFunc&& pixel) const
         {
-            if (!valid)
+            if (!valid || tile.Max.x <= tile.Min.x || tile.Max.y <= tile.Min.y)
                 return;
+
+            static constexpr array<vec2, 8> MSAA_OFFSETS = {
+                vec2(0.5625f, 0.3125f),
+                vec2(0.4375f, 0.6875f),
+                vec2(0.8125f, 0.5625f),
+                vec2(0.3125f, 0.1875f),
+                vec2(0.1875f, 0.8125f),
+                vec2(0.0625f, 0.4375f),
+                vec2(0.6875f, 0.9375f),
+                vec2(0.9375f, 0.0625f)};
+
+            const vec2 tileMin = static_cast<vec2>(tile.Min);
+            const vec2 tileSize = static_cast<vec2>(tile.Max - tile.Min);
+
+            array<TileSample, 8> samples{};
+            uint sampleCount = 0;
+
+            for (uint i = 0; i < 8; i++)
+            {
+                const vec2 samplePos = tileMin + MSAA_OFFSETS[i] * tileSize;
+                vec2 sampleUV(0.5f);
+                if (SolveNewtonRaphson<NEWTON_RAPHSON_TILE_ITER, false>(samplePos, vec2(0.5f), sampleUV))
+                {
+                    samples[sampleCount++] = {samplePos, glm::clamp(sampleUV, vec2(0.0f), vec2(1.0f))};
+                }
+            }
 
             for (int y = tile.Min.y; y < tile.Max.y; y++)
             {
                 for (int x = tile.Min.x; x < tile.Max.x; x++)
                 {
+                    const vec2 pixelCenter = vec2(x, y) + 0.5f;
+                    vec2 startUV(0.5f);
+
+                    if (sampleCount > 0)
+                    {
+                        float bestDistSq = FLT_MAX;
+                        for (uint i = 0; i < sampleCount; i++)
+                        {
+                            const vec2 d = samples[i].screenPos - pixelCenter;
+                            const float distSq = glm::dot(d, d);
+                            if (distSq < bestDistSq)
+                            {
+                                bestDistSq = distSq;
+                                startUV = samples[i].uv;
+                            }
+                        }
+                    }
+
                     vec2 uv{};
-                    if (InsideSurface(x, y, uv))
+                    if (InsideSurface(x, y, startUV, uv))
                     {
                         pixel(static_cast<uint>(x), static_cast<uint>(y), InterpolateInput(uv));
                     }
@@ -221,19 +591,27 @@ namespace Pierre
         }
 
     private:
-        bool InsideSurface(const int x, const int y, vec2& outUV) const
+        bool InsideSurface(const int x,
+            const int y,
+            const vec2 startUV,
+            vec2& outUV) const
         {
-            return SolveNewtonRaphson(vec2(x, y) + 0.5f, outUV);
+            return SolveNewtonRaphson<NEWTON_RAPHSON_PIXEL_ITER, true>(vec2(x, y) + 0.5f,
+                startUV,
+                outUV);
         }
 
-        bool SolveNewtonRaphson(const vec2 pixelCenter, vec2& outUV) const
+        template<uint ITER, bool DISCARD>
+        bool SolveNewtonRaphson(const vec2 pixelCenter,
+            const vec2 startUV,
+            vec2& outUV) const
         {
-            vec2 uv = vec2(0.5f);
+            vec2 uv = startUV;
             vec2 step = vec2(0.0f);
             float prevErrorSquared = FLT_MAX;
-            float finalDeterminant = 0;
+            float finalDeterminant = 0.0f;
 
-            for (uint i = 0; i < NEWTON_RAPHSON_ITER; i++)
+            for (uint i = 0; i < ITER; i++)
             {
                 vec2 pixelPos{};
                 mat2x2 jacobian{};
@@ -253,18 +631,19 @@ namespace Pierre
 
                 const float errorSquared = glm::dot(currentError, currentError);
 
-                if (errorSquared > prevErrorSquared) // if iteration resulted in greater error, step back by half
+                if (errorSquared > prevErrorSquared)
                 {
                     step *= 0.5f;
                     uv += step;
                     continue;
                 }
+
                 prevErrorSquared = errorSquared;
 
                 const float determinant = glm::determinant(jacobian);
                 finalDeterminant = determinant;
 
-                if (std::abs(determinant) < 1e-6f) // if viewed edge-on (meaning invisible)
+                if (std::abs(determinant) < 1e-6f)
                     return false;
 
                 const float invDeterminant = 1.0f / determinant;
@@ -274,28 +653,45 @@ namespace Pierre
                     -jacobian[1][0] * invDeterminant,
                     +jacobian[0][0] * invDeterminant);
 
-                step = invJacob * currentError;
+                step = glm::clamp(invJacob * currentError, vec2(-0.35f), vec2(0.35f));
                 uv -= step;
 
                 if (std::abs(step.x) < NEWTON_RAPHSON_STEP_EPS
-                    && std::abs(step.y) < NEWTON_RAPHSON_STEP_EPS) // if approximation is close enough
+                    && std::abs(step.y) < NEWTON_RAPHSON_STEP_EPS)
                 {
                     break;
                 }
             }
 
-            if (uv.x < 0.0f || uv.x > 1.0f
-                || uv.y < 0.0f || uv.y > 1.0f) // if uv is outside of surface
+            if constexpr (DISCARD)
             {
-                return false;
+                if (!(uv.x >= -1e-4f && uv.x <= 1.0001f
+                        && uv.y >= -1e-4f && uv.y <= 1.0001f))
+                {
+                    return false;
+                }
+
+                vec2 finalPixelPos{};
+                mat2x2 finalJacobian{};
+                if (!EvaluateBezierSurface(uv, finalPixelPos, finalJacobian))
+                {
+                    return false;
+                }
+
+                const vec2 finalError = finalPixelPos - pixelCenter;
+                if (!(glm::dot(finalError, finalError) <= 0.5f))
+                {
+                    return false;
+                }
+
+                if (finalDeterminant > 0.0f && !doubleSided)
+                {
+                    return false;
+                }
+
+                outUV = glm::clamp(uv, vec2(0.0f), vec2(1.0f));
             }
 
-            if (finalDeterminant > 0.0f && !doubleSided) // looking at back of surface
-            {
-                return false;
-            }
-
-            outUV = uv;
             return true;
         }
 
@@ -336,6 +732,17 @@ namespace Pierre
                     return;
 
                 using FieldType = std::remove_cvref_t<decltype(outField)>;
+
+                // if constexpr (requires { input.Color; } && std::same_as<FieldType, vec3>)
+                // {
+                //     if (static_cast<const void*>(&outField) == static_cast<const void*>(&input.Color))
+                //     {
+                //         // debug.x = (debug.x + 1) / static_cast<float>(NEWTON_RAPHSON_PIXEL_ITER + 1);
+                //         outField = debug;
+                //         return;
+                //     }
+                // }
+
                 if constexpr (!std::integral<FieldType>)
                 {
                     FieldType sum{};
