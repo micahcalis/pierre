@@ -5,6 +5,8 @@
 #include "FrameBuffer.hpp"
 #include "RenderPipeline.hpp"
 #include "PerformanceTracker.hpp"
+#include "Pipelines/BezierPipeline.hpp"
+#include "Geometry/Modules/Math.hpp"
 
 namespace Pierre
 {
@@ -17,15 +19,17 @@ namespace Pierre
         Color ScreenClearColor = {0, 0, 0, 0};
         uint threadCount = 0;
         bool trackPerformance = true;
+        BezierPipelineConfig bezierConfig{};
     };
 
     class Renderer
     {
     private:
+        RendererConfig cachedConfig{};
         unique_ptr<Window> window = nullptr;
         unique_ptr<ColorBuffer> screenBuffer = nullptr;
         unique_ptr<ThreadPool> threadPool = nullptr;
-        unique_ptr<RenderPipeline> renderPipeline = nullptr;
+        unique_ptr<IRenderPipeline> renderPipeline = nullptr;
         unique_ptr<PerformanceTracker> performanceTracker = nullptr;
         string performanceLog = "";
 
@@ -34,9 +38,11 @@ namespace Pierre
         void RenderLoop();
 
     private:
+        void InitializeThreadpool(const RendererConfig& config);
         void InitializeWindow(const RendererConfig& config);
         void InitializeScreenBuffers(const RendererConfig& config);
         void InitializeRenderPipeline(const RendererConfig& config);
-        [[nodiscard]] RenderContext GetRenderContext() const;
+        [[nodiscard]] FrameData GetFrameData() const;
+        void NewSeed();
     };
 } // namespace Pierre

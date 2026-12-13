@@ -7,7 +7,9 @@ int main()
     try
     {
         RendererConfig rendererConfig{};
+        rendererConfig.bezierConfig.numCurves = 10;
         rendererConfig.WindowMode = WindowMode::Windowed;
+        rendererConfig.PresentMode = PresentMode::Synced;
         Renderer renderer(rendererConfig);
         renderer.RenderLoop();
     } catch (const std::exception& exc)
