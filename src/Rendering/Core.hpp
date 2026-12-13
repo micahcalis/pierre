@@ -10,6 +10,7 @@
 #include <chrono>
 #include <unordered_map>
 #include "glm/glm.hpp"
+#include <random>
 
 namespace Pierre
 {
@@ -34,5 +35,12 @@ namespace Pierre
     inline static void RenderingError(std::format_string<Args...> fmt, Args&&... args)
     {
         throw std::runtime_error("[RENDERING ERROR] " + std::format(fmt, std::forward<Args>(args)...));
+    }
+
+    inline static int RandomInt(const int min, const int max)
+    {
+        static std::mt19937 rng{std::random_device{}()};
+        std::uniform_int_distribution<int> dist(min, max);
+        return dist(rng);
     }
 } // namespace Pierre

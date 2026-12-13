@@ -137,6 +137,11 @@ namespace Pierre
             allocation[i] = val;
         }
 
+        void SetClearColor(const T clearColor)
+        {
+            this->clearColor = clearColor;
+        }
+
         [[nodiscard]] T* GetData() { return allocation.get(); }
         [[nodiscard]] const T* GetData() const { return allocation.get(); }
         [[nodiscard]] uint GetWidth() const { return width; }

@@ -42,5 +42,28 @@ namespace Pierre
         {
             return (p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x);
         }
+
+        // integer hash copied from Hugo Elias
+        inline static float IntegerHash(uint n)
+        {
+            n = (n << 13U) ^ n;
+            n = n * (n * n * 15731U + 0x789221U) + 0x1376312589U;
+            return float(n & uint(0x7fffffffU)) / float(0x7fffffff);
+        }
+
+        inline static vec3 Hash13(int p, int seed)
+        {
+            uint p_u = uint(p);
+            uint s_u = uint(seed);
+
+            uint hx = p_u * 1619U ^ s_u * 31337U;
+            uint hy = p_u * 31337U ^ s_u * 6971U;
+            uint hz = p_u * 6971U ^ s_u * 2893U;
+
+            return vec3(
+                IntegerHash(hx),
+                IntegerHash(hy),
+                IntegerHash(hz));
+        }
     };
 } // namespace Pierre

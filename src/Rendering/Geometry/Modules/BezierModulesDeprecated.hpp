@@ -6,36 +6,36 @@
 
 namespace Pierre
 {
-    struct TestVertexIn
+    struct BezierVertexIn
     {
         vec3 PositionOS{};
         vec3 Color{};
     };
 
-    struct TestVertexOut
+    struct BezierVertexOut
     {
         vec4 PositionCS{};
         vec3 Color{};
     };
 
-    struct TestGeomOut
+    struct BezierGeomOut
     {
         ScreenAABB AABB{};
-        array<TestVertexOut, std::to_underlying(GeometryType::Bezier)> Vertices{};
+        array<BezierVertexOut, std::to_underlying(GeometryType::Bezier)> Vertices{};
     };
 
     struct RenderContext : public FragmentContext
         , public VertexContext
     {
         ColorBuffer* ScreenBuffer = nullptr;
-        StructuredBuffer<TestVertexIn>* MeshBuffer = nullptr;
-        StructuredBuffer<TestVertexOut>* VertexBuffer = nullptr;
-        StructuredBuffer<TestGeomOut>* GeometryBuffer = nullptr;
+        StructuredBuffer<BezierVertexIn>* MeshBuffer = nullptr;
+        StructuredBuffer<BezierVertexOut>* VertexBuffer = nullptr;
+        StructuredBuffer<BezierGeomOut>* GeometryBuffer = nullptr;
         float Time{};
         Camera Camera{};
     };
 
-    PIERRE_VERT_TRAITS(TestVertTraits, TestVertModule, TestVertexOut, TestVertexIn, RenderContext)
+    PIERRE_VERT_TRAITS(TestVertTraits, TestVertModule, BezierVertexOut, BezierVertexIn, RenderContext)
 
     class TestVertModule : public VertexModule<TestVertTraits>
     {
@@ -64,7 +64,7 @@ namespace Pierre
         }
     };
 
-    PIERRE_GEOM_TRAITS(TestGeomTraits, TestGeomModule, TestGeomOut, TestVertexOut, RenderContext)
+    PIERRE_GEOM_TRAITS(TestGeomTraits, TestGeomModule, BezierGeomOut, BezierVertexOut, RenderContext)
 
     class TestGeomModule : public GeometryModule<GeometryType::Bezier, TestGeomTraits>
     {
@@ -98,7 +98,7 @@ namespace Pierre
         }
     };
 
-    PIERRE_FRAG_TRAITS(TestFragTraits, TestFragModule, Color, TestVertexOut, TestGeomOut, RenderContext)
+    PIERRE_FRAG_TRAITS(TestFragTraits, TestFragModule, Color, BezierVertexOut, BezierGeomOut, RenderContext)
 
     class TestFragModule : public FragmentModule<GeometryType::Bezier, TestFragTraits>
     {

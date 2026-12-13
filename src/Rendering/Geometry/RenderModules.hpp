@@ -19,6 +19,7 @@ namespace Pierre
     class RenderStageModule
     {
     public:
+        using ModuleTraits = Traits;
         using Derived = typename Traits::Derived;
         using Context = typename Traits::Context;
 

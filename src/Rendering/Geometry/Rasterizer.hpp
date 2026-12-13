@@ -370,16 +370,6 @@ namespace Pierre
 
                 using FieldType = std::remove_cvref_t<decltype(outField)>;
 
-                // if constexpr (requires { input.Color; } && std::same_as<FieldType, vec3>)
-                // {
-                //     if (static_cast<const void*>(&outField) == static_cast<const void*>(&input.Color))
-                //     {
-                //         // debug.x = (debug.x + 1) / static_cast<float>(NEWTON_RAPHSON_PIXEL_ITER + 1);
-                //         outField = debug;
-                //         return;
-                //     }
-                // }
-
                 if constexpr (!std::integral<FieldType>)
                 {
                     FieldType val{};
