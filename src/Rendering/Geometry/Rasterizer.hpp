@@ -176,9 +176,10 @@ namespace Pierre
     {
         constexpr static uint V_COUNT = std::to_underlying(GeometryType::Bezier);
         constexpr static uint NEWTON_RAPHSON_TILE_ITER = 5;
-        constexpr static uint NEWTON_RAPHSON_PIXEL_ITER = 4;
+        constexpr static uint NEWTON_RAPHSON_PIXEL_ITER = 6;
         constexpr static float NEWTON_RAPHSON_STEP_EPS = 1e-3f;
         constexpr static uint MSAA_SEED_RES = 4;
+        constexpr static float MAX_NEWTON_RAPHSON_STEP = 0.25f;
 
         static constexpr array<vec2, 8> MSAA_OFFSETS = {
             vec2(0.5625f, 0.3125f),
@@ -201,6 +202,7 @@ namespace Pierre
         float invc1Dot = 0.0f;
         bool isLinear = false;
         bool valid = false;
+        float maxRadius{};
         mutable vec3 debug;
 
         struct TileSample
@@ -229,6 +231,8 @@ namespace Pierre
 
             if (r[0] <= 0.0f && r[1] <= 0.0f && r[2] <= 0.0f && r[3] <= 0.0f) // invalid radii
                 return;
+
+            maxRadius = std::max({r[0], r[1], r[2], r[3]});
 
             CalculatePolyCoefficients(r);
 
@@ -268,29 +272,28 @@ namespace Pierre
                 return;
 
             const vec2 tileMin = static_cast<vec2>(tile.Min);
-            const vec2 tileSize = static_cast<vec2>(tile.Max - tile.Min);
+            const vec2 tileMax = static_cast<vec2>(tile.Max);
+            const vec2 tileCenter = 0.5f * (tileMin + tileMax);
+            const float maxTileDist = glm::length(0.5f * (tileMax - tileMin)) + maxRadius + 1.0f;
 
-            array<TileSample, 8> samples{};
-            for (uint i = 0; i < 8; i++)
-            {
-                const vec2 samplePos = tileMin + MSAA_OFFSETS[i] * tileSize;
-                samples[i].screenPos = samplePos;
-                samples[i].bestT = CalculateSeedPos<MSAA_SEED_RES>(samplePos);
-            }
+            float dummyT = 0.0f;
+            float centerDistSq = FLT_MAX;
+            float dummyR = 0.0f;
+
+            if (!FindClosestBranch(tileCenter, dummyT, centerDistSq, dummyR, maxTileDist * maxTileDist))
+                return;
 
             for (int y = tile.Min.y; y < tile.Max.y; y++)
             {
                 for (int x = tile.Min.x; x < tile.Max.x; x++)
                 {
                     const vec2 pixelCenter = vec2(x, y) + 0.5f;
-                    const float startT = GetBestSampleT(pixelCenter, samples);
-                    float t = startT;
+                    float t = 0.5f;
                     float curveDistSq = FLT_MAX;
                     float radius = 0.0f;
 
-                    if (InsideCurve(pixelCenter, startT, t, curveDistSq, radius))
+                    if (FindClosestBranch(pixelCenter, t, curveDistSq, radius, 0.0f))
                     {
-                        // interpolate still
                         pixel(static_cast<uint>(x), static_cast<uint>(y), InterpolateInput(t));
                     }
                 }
@@ -298,15 +301,47 @@ namespace Pierre
         }
 
     private:
-        bool InsideCurve(const vec2 pixelCenter,
-            const float startT,
+        template<uint RES>
+        static constexpr array<float, RES> INITIAL_SEEDS = []() consteval {
+            array<float, RES> seeds{};
+            constexpr float invSpan = 1.0f / static_cast<float>(RES - 1);
+            for (uint i = 0; i < RES; i++)
+            {
+                seeds[i] = static_cast<float>(i) * invSpan;
+            }
+            return seeds;
+        }();
+
+        bool FindClosestBranch(const vec2 pixelCenter,
             float& outT,
             float& outDistSq,
-            float& outRadius) const
+            float& outRadius,
+            const float maxAllowedDistSq) const
         {
-            SolveNewtonRaphson<NEWTON_RAPHSON_PIXEL_ITER>(pixelCenter, startT, outT, outDistSq);
-            outRadius = EvalRadius(outT);
-            return outDistSq <= (outRadius * outRadius);
+            bool foundHit = false;
+            float preferredT = -1.0f;
+
+            for (const float seed : INITIAL_SEEDS<MSAA_SEED_RES>)
+            {
+                float candidateT = seed;
+                float candidateDistSq = FLT_MAX;
+                SolveNewtonRaphson<NEWTON_RAPHSON_PIXEL_ITER>(pixelCenter, seed, candidateT, candidateDistSq);
+
+                const float r = EvalRadius(candidateT);
+                const float limitSq = std::max(r * r, maxAllowedDistSq);
+                if (candidateDistSq <= limitSq)
+                {
+                    if (!foundHit || candidateT > preferredT)
+                    {
+                        foundHit = true;
+                        preferredT = candidateT;
+                        outT = candidateT;
+                        outDistSq = candidateDistSq;
+                        outRadius = r;
+                    }
+                }
+            }
+            return foundHit;
         }
 
         VertexOut InterpolateInput(const float t) const
@@ -365,28 +400,16 @@ namespace Pierre
         template<uint RES>
         float CalculateSeedPos(const vec2 samplePos) const
         {
-            static_assert(RES >= 2, "RES must be at least 2");
-
             if (isLinear)
             {
                 const vec2 d = posCoeff[0] - samplePos;
                 return std::clamp(-glm::dot(d, posCoeff[1]) * invc1Dot, 0.0f, 1.0f);
             }
 
-            static constexpr array<float, RES> INITIAL_SEEDS = []() consteval {
-                array<float, RES> seeds{};
-                constexpr float invSpan = 1.0f / static_cast<float>(RES - 1);
-                for (uint i = 0; i < RES; i++)
-                {
-                    seeds[i] = static_cast<float>(i) * invSpan;
-                }
-                return seeds;
-            }();
-
             float bestT = 0.5f;
             float bestDistSq = FLT_MAX;
 
-            for (const float seed : INITIAL_SEEDS)
+            for (const float seed : INITIAL_SEEDS<RES>)
             {
                 float candidateT = seed;
                 float candidateDistSq = FLT_MAX;
@@ -400,25 +423,6 @@ namespace Pierre
             }
 
             return bestT;
-        }
-
-        inline static float GetBestSampleT(const vec2 pixelCenter,
-            const array<TileSample, 8>& samples)
-        {
-            float bestDistSq = FLT_MAX;
-            float startT = 0.5f;
-            for (uint i = 0; i < 8; i++)
-            {
-                const vec2 d = samples[i].screenPos - pixelCenter;
-                const float distSq = glm::dot(d, d);
-                if (distSq < bestDistSq)
-                {
-                    bestDistSq = distSq;
-                    startT = samples[i].bestT;
-                }
-            }
-
-            return startT;
         }
 
         template<uint ITER>
@@ -448,7 +452,7 @@ namespace Pierre
                 const float hessian = gaussNewton + glm::dot(diff, secondDeriv);
 
                 const float denom = (hessian > 1e-5f) ? hessian : std::max(gaussNewton, 1e-6f);
-                const float step = grad / denom;
+                const float step = glm::clamp(grad / denom, -MAX_NEWTON_RAPHSON_STEP, MAX_NEWTON_RAPHSON_STEP);
 
                 t = std::clamp(t - step, 0.0f, 1.0f);
                 if (std::abs(step) < NEWTON_RAPHSON_STEP_EPS)
